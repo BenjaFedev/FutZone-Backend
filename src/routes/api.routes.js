@@ -25,6 +25,8 @@ import {
   removeCartItem,
   clearCart
 } from '../controllers/cartController.js';
+import { createOrder } from '../controllers/orderController.js';
+import { processOrderWebhook } from '../controllers/orderWebhookController.js';
 import { validateRequest } from '../middlewares/validateRequest.js';
 import { autenticador } from '../middlewares/authMiddleware.js';
 import { esAdmin } from '../middlewares/adminMiddleware.js';
@@ -138,12 +140,7 @@ router.put(
   updateProduct
 );
 
-router.delete(
-  '/productos/:id',
-  autenticador,
-  esAdmin,
-  deleteProduct
-);
+router.delete('/productos/:id', autenticador, esAdmin, deleteProduct);
 
 router.patch(
   '/productos/:id/destacado',
@@ -172,44 +169,17 @@ router.patch(
   updateCartItem
 );
 
-router.delete(
-  '/carrito/items/:productoId',
-  autenticador,
-  removeCartItem
-);
-
+router.delete('/carrito/items/:productoId', autenticador, removeCartItem);
 router.delete('/carrito', autenticador, clearCart);
 
-router.post(
-  '/usuarios/registro',
-  registerValidation,
-  validateRequest,
-  registerUser
-);
+router.post('/ordenes', autenticador, createOrder);
+router.post('/ordenes/webhook', processOrderWebhook);
 
-router.post(
-  '/usuarios/verificar',
-  verifyValidation,
-  validateRequest,
-  verifyUser
-);
-
-router.post(
-  '/usuarios/reenviar-codigo',
-  resendCodeValidation,
-  validateRequest,
-  resendVerificationCode
-);
-
-router.post(
-  '/usuarios/login',
-  loginValidation,
-  validateRequest,
-  loginUser
-);
-
+router.post('/usuarios/registro', registerValidation, validateRequest, registerUser);
+router.post('/usuarios/verificar', verifyValidation, validateRequest, verifyUser);
+router.post('/usuarios/reenviar-codigo', resendCodeValidation, validateRequest, resendVerificationCode);
+router.post('/usuarios/login', loginValidation, validateRequest, loginUser);
 router.post('/usuarios/logout', logoutUser);
-
 router.get('/usuarios/perfil', autenticador, getProfile);
 
 export default router;
