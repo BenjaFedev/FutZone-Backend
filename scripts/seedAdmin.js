@@ -6,26 +6,35 @@ import User from '../src/models/User.js';
 try {
   await connectDB();
 
-  const email = process.env.ADMIN_EMAIL?.toLowerCase().trim();
+  const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
   const password = process.env.ADMIN_PASSWORD;
+  const nombre = process.env.ADMIN_NOMBRE;
+  const apellido = process.env.ADMIN_APELLIDO;
   const telefono = process.env.ADMIN_TELEFONO;
 
-  if (!email || !password || !telefono) {
-    throw new Error('Configurá ADMIN_EMAIL, ADMIN_PASSWORD y ADMIN_TELEFONO en .env');
+  if (!email || !password || !nombre || !apellido || !telefono) {
+    throw new Error('Faltan variables ADMIN en .env');
   }
 
-  if (password === 'CAMBIAR_ESTA_CLAVE') {
-    throw new Error('Debés cambiar ADMIN_PASSWORD en .env');
-  }
+  let administrador = await User.findOne({ email }).select('+password');
 
-  const administradorExistente = await User.findOne({ email });
+  if (administrador) {
+    administrador.nombre = nombre;
+    administrador.apellido = apellido;
+    administrador.telefono = telefono;
+    administrador.rol = 'admin';
+    administrador.activo = true;
+    administrador.isVerified = true;
+    administrador.verificationCode = undefined;
+    administrador.verificationExpires = undefined;
 
-  if (administradorExistente) {
-    console.log('El administrador ya existe');
+    await administrador.save();
+
+    console.log('Administrador actualizado correctamente');
   } else {
-    await User.create({
-      nombre: process.env.ADMIN_NOMBRE || 'Administrador',
-      apellido: process.env.ADMIN_APELLIDO || 'FutZone',
+    administrador = await User.create({
+      nombre,
+      apellido,
       email,
       telefono,
       password,
