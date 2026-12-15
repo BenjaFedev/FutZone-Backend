@@ -10,8 +10,19 @@ import {
   logoutUser,
   getProfile
 } from '../controllers/userController.js';
+import {
+  getProducts,
+  getProductById,
+  createProduct,
+  updateProduct,
+  deleteProduct,
+  toggleProductFeatured
+} from '../controllers/productController.js';
 import { validateRequest } from '../middlewares/validateRequest.js';
 import { autenticador } from '../middlewares/authMiddleware.js';
+import { esAdmin } from '../middlewares/adminMiddleware.js';
+import { uploadImage } from '../config/multer.js';
+import { reglasProducto } from '../middlewares/productValidation.js';
 
 const router = Router();
 
@@ -78,6 +89,45 @@ const loginValidation = [
     .notEmpty()
     .withMessage('Ingresá tu contraseña.')
 ];
+
+router.get('/productos', getProducts);
+router.get('/productos/:id', getProductById);
+
+router.post(
+  '/productos',
+  autenticador,
+  esAdmin,
+  uploadImage.single('imagen'),
+  reglasProducto,
+  validateRequest,
+  createProduct
+);
+
+router.put(
+  '/productos/:id',
+  autenticador,
+  esAdmin,
+  uploadImage.single('imagen'),
+  reglasProducto,
+  validateRequest,
+  updateProduct
+);
+
+router.delete(
+  '/productos/:id',
+  autenticador,
+  esAdmin,
+  deleteProduct
+);
+
+router.patch(
+  '/productos/:id/destacado',
+  autenticador,
+  esAdmin,
+  body('destacado').isBoolean().withMessage('El campo destacado debe ser booleano.'),
+  validateRequest,
+  toggleProductFeatured
+);
 
 router.post(
   '/usuarios/registro',
