@@ -32,6 +32,7 @@ import { autenticador } from '../middlewares/authMiddleware.js';
 import { esAdmin } from '../middlewares/adminMiddleware.js';
 import { uploadImage } from '../config/multer.js';
 import { reglasProducto } from '../middlewares/productValidation.js';
+import fieldRoutes from './field.routes.js';
 
 const router = Router();
 
@@ -181,5 +182,7 @@ router.post('/usuarios/reenviar-codigo', resendCodeValidation, validateRequest, 
 router.post('/usuarios/login', loginValidation, validateRequest, loginUser);
 router.post('/usuarios/logout', logoutUser);
 router.get('/usuarios/perfil', autenticador, getProfile);
+
+router.use('/canchas', fieldRoutes);
 
 export default router;
