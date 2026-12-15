@@ -10,8 +10,26 @@ import {
   logoutUser,
   getProfile
 } from '../controllers/userController.js';
+import {
+  getProducts,
+  getProductById,
+  createProduct,
+  updateProduct,
+  deleteProduct,
+  toggleProductFeatured
+} from '../controllers/productController.js';
+import {
+  getCart,
+  addCartItem,
+  updateCartItem,
+  removeCartItem,
+  clearCart
+} from '../controllers/cartController.js';
 import { validateRequest } from '../middlewares/validateRequest.js';
 import { autenticador } from '../middlewares/authMiddleware.js';
+import { esAdmin } from '../middlewares/adminMiddleware.js';
+import { uploadImage } from '../config/multer.js';
+import { reglasProducto } from '../middlewares/productValidation.js';
 import fieldRoutes from './field.routes.js';
 
 const router = Router();
@@ -79,6 +97,89 @@ const loginValidation = [
     .notEmpty()
     .withMessage('Ingresá tu contraseña.')
 ];
+
+const cartItemValidation = [
+  body('productoId')
+    .isMongoId()
+    .withMessage('El ID del producto no es válido.'),
+
+  body('cantidad')
+    .isInt({ min: 1 })
+    .withMessage('La cantidad debe ser un número entero mayor a cero.')
+    .toInt()
+];
+
+const cartQuantityValidation = [
+  body('cantidad')
+    .isInt({ min: 1 })
+    .withMessage('La cantidad debe ser un número entero mayor a cero.')
+    .toInt()
+];
+
+router.get('/productos', getProducts);
+router.get('/productos/:id', getProductById);
+
+router.post(
+  '/productos',
+  autenticador,
+  esAdmin,
+  uploadImage.single('imagen'),
+  reglasProducto,
+  validateRequest,
+  createProduct
+);
+
+router.put(
+  '/productos/:id',
+  autenticador,
+  esAdmin,
+  uploadImage.single('imagen'),
+  reglasProducto,
+  validateRequest,
+  updateProduct
+);
+
+router.delete(
+  '/productos/:id',
+  autenticador,
+  esAdmin,
+  deleteProduct
+);
+
+router.patch(
+  '/productos/:id/destacado',
+  autenticador,
+  esAdmin,
+  body('destacado').isBoolean().withMessage('El campo destacado debe ser booleano.'),
+  validateRequest,
+  toggleProductFeatured
+);
+
+router.get('/carrito', autenticador, getCart);
+
+router.post(
+  '/carrito/items',
+  autenticador,
+  cartItemValidation,
+  validateRequest,
+  addCartItem
+);
+
+router.patch(
+  '/carrito/items/:productoId',
+  autenticador,
+  cartQuantityValidation,
+  validateRequest,
+  updateCartItem
+);
+
+router.delete(
+  '/carrito/items/:productoId',
+  autenticador,
+  removeCartItem
+);
+
+router.delete('/carrito', autenticador, clearCart);
 
 router.post(
   '/usuarios/registro',
