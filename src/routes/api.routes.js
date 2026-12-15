@@ -12,6 +12,7 @@ import {
 } from '../controllers/userController.js';
 import { validateRequest } from '../middlewares/validateRequest.js';
 import { autenticador } from '../middlewares/authMiddleware.js';
+import fieldRoutes from './field.routes.js';
 
 const router = Router();
 
@@ -110,5 +111,7 @@ router.post(
 router.post('/usuarios/logout', logoutUser);
 
 router.get('/usuarios/perfil', autenticador, getProfile);
+
+router.use('/canchas', fieldRoutes);
 
 export default router;
