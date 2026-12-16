@@ -13,3 +13,9 @@ export const subirImagenCloudinary = (buffer, carpeta) => {
     stream.end(buffer);
   });
 };
+
+export const borrarImagenCloudinary = async (publicId) => {
+  if (!publicId) return;
+
+  await cloudinary.uploader.destroy(publicId);
+};
