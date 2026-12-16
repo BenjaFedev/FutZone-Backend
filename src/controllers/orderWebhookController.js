@@ -11,7 +11,7 @@ const validarFirma = (req) => {
   const requestId = req.headers['x-request-id'];
   const dataId = req.query['data.id'];
 
-  if (!secret || !signature || !dataId) {
+  if (!secret || !signature || !dataId || typeof signature !== 'string') {
     return false;
   }
 
@@ -22,11 +22,11 @@ const validarFirma = (req) => {
     })
   );
 
-  if (!partes.ts || !partes.v1) {
+  if (!partes.ts || !partes.v1 || !/^[a-f0-9]{64}$/i.test(partes.v1)) {
     return false;
   }
 
-  let manifest = `id:${dataId};`;
+  let manifest = `id:${String(dataId).toLowerCase()};`;
 
   if (requestId) {
     manifest += `request-id:${requestId};`;
@@ -36,23 +36,23 @@ const validarFirma = (req) => {
 
   const hash = createHmac('sha256', secret)
     .update(manifest)
-    .digest('hex');
+    .digest();
 
-  const recibido = Buffer.from(partes.v1);
-  const calculado = Buffer.from(hash);
+  const recibido = Buffer.from(partes.v1, 'hex');
 
-  return recibido.length === calculado.length &&
-    timingSafeEqual(recibido, calculado);
+  return recibido.length === hash.length &&
+    timingSafeEqual(recibido, hash);
 };
 
 export const processOrderWebhook = async (req, res) => {
-  if (!validarFirma(req)) {
-    return res.sendStatus(401);
-  }
-
-  const orderIdMP = req.query['data.id'];
-
   try {
+    if (!validarFirma(req)) {
+      console.warn('Webhook de Mercado Pago recibido con firma inválida.');
+      return res.sendStatus(200);
+    }
+
+    const orderIdMP = req.query['data.id'];
+
     const respuestaMP = await fetch(
       `https://api.mercadopago.com/v1/orders/${encodeURIComponent(orderIdMP)}`,
       {
@@ -63,16 +63,18 @@ export const processOrderWebhook = async (req, res) => {
     );
 
     if (!respuestaMP.ok) {
-      return res.sendStatus(500);
+      console.error('No se pudo consultar la orden en Mercado Pago.');
+      return res.sendStatus(200);
     }
 
     const datosMP = await respuestaMP.json();
 
     const ordenExistente = await Order.findOne({
-      orderIdMP: datosMP.id
+      orderIdMP: String(datosMP.id)
     });
 
     if (!ordenExistente) {
+      console.warn('No se encontró una orden local asociada al webhook.');
       return res.sendStatus(200);
     }
 
@@ -128,7 +130,10 @@ export const processOrderWebhook = async (req, res) => {
       } finally {
         await session.endSession();
       }
-    } else if (datosMP.status === 'failed' || datosMP.status === 'canceled') {
+    } else if (
+      datosMP.status === 'failed' ||
+      datosMP.status === 'canceled'
+    ) {
       await Order.findOneAndUpdate(
         {
           _id: ordenExistente._id,
@@ -146,6 +151,6 @@ export const processOrderWebhook = async (req, res) => {
     return res.sendStatus(200);
   } catch (error) {
     console.error('Error procesando webhook de Mercado Pago:', error);
-    return res.sendStatus(500);
+    return res.sendStatus(200);
   }
 };
