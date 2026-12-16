@@ -56,13 +56,14 @@ export const processOrderWebhook = async (req, res) => {
       );
 
       console.warn('Firma de webhook inválida:', {
-  dataId: req.query['data.id'],
-  dataIdNormalizado: String(req.query['data.id'] || '').toLowerCase(),
-  requestId: req.headers['x-request-id'] || null,
-  timestamp: partes.ts || null,
-  tieneHash: Boolean(partes.v1),
-  longitudHash: partes.v1?.length || 0
-});
+        dataId: req.query['data.id'],
+        dataIdNormalizado: String(req.query['data.id'] || '').toLowerCase(),
+        requestId: req.headers['x-request-id'] || null,
+        timestamp: partes.ts || null,
+        tieneHash: Boolean(partes.v1),
+        hashRecibido: partes.v1 || null,
+        longitudHash: partes.v1?.length || 0
+      });
 
       return res.sendStatus(200);
     }
