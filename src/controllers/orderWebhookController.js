@@ -47,7 +47,22 @@ const validarFirma = (req) => {
 export const processOrderWebhook = async (req, res) => {
   try {
     if (!validarFirma(req)) {
-      console.warn('Webhook de Mercado Pago recibido con firma inválida.');
+      const signature = req.headers['x-signature'] || '';
+      const partes = Object.fromEntries(
+        signature.split(',').map((parte) => {
+          const [clave, valor] = parte.trim().split('=');
+          return [clave, valor];
+        })
+      );
+
+      console.warn('Firma de webhook inválida:', {
+        dataId: req.query['data.id'],
+        requestId: req.headers['x-request-id'] || null,
+        tieneTimestamp: Boolean(partes.ts),
+        tieneHash: Boolean(partes.v1),
+        longitudHash: partes.v1?.length || 0
+      });
+
       return res.sendStatus(200);
     }
 
