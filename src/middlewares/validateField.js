@@ -34,5 +34,14 @@ export const reglasCancha = [
     .matches(/^([01]\d|2[0-3]):00$/)
     .withMessage('El cierre debe tener formato HH:00, por ejemplo 23:00.')
     .custom((cierre, { req }) => cierre > req.body.apertura)
-    .withMessage('El cierre debe ser posterior a la apertura.')
+    .withMessage('El cierre debe ser posterior a la apertura.'),
+  body('techada')
+    .optional()
+    .isBoolean()
+    .withMessage('Techada debe ser true o false.')
+    .toBoolean(),
+  body('descripcion')
+    .trim()
+    .isLength({ min: 10, max: 500 })
+    .withMessage('La descripción debe tener entre 10 y 500 caracteres.')
 ];
