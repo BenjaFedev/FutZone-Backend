@@ -11,6 +11,7 @@ export const reglasCancha = [
     .trim()
     .notEmpty()
     .withMessage('El nombre es obligatorio.')
+    .bail()
     .isLength({ min: 3, max: 50 })
     .withMessage('El nombre debe tener entre 3 y 50 caracteres.'),
   body('tipo')
@@ -33,6 +34,7 @@ export const reglasCancha = [
   body('cierre')
     .matches(/^([01]\d|2[0-3]):00$/)
     .withMessage('El cierre debe tener formato HH:00, por ejemplo 23:00.')
+    .bail()
     .custom((cierre, { req }) => cierre > req.body.apertura)
     .withMessage('El cierre debe ser posterior a la apertura.'),
   body('techada')
