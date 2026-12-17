@@ -92,3 +92,16 @@ export const crearReserva = async (req, res, next) => {
     next(error);
   }
 };
+
+
+export const listarMisReservas = async (req, res, next) => {
+  try {
+    const reservas = await Booking.find({ usuario: req.user._id })
+      .populate('cancha', 'nombre tipo imagen')
+      .sort({ fecha: -1, hora: -1 });
+
+    res.status(200).json(reservas);
+  } catch (error) {
+    next(error);
+  }
+};
