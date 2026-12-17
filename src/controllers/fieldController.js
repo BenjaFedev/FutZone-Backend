@@ -117,3 +117,25 @@ export const editarCancha = async (req, res, next) => {
     next(error);
   }
 };
+
+export const cambiarEstadoCancha = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    const cancha = await Field.findById(id);
+
+    if (!cancha) {
+      throw new HttpError(404, 'Cancha no encontrada.');
+    }
+
+    cancha.activa = !cancha.activa;
+
+    await cancha.save();
+
+    const mensaje = cancha.activa ? 'Cancha activada con éxito.' : 'Cancha desactivada con éxito.';
+
+    res.status(200).json({ mensaje, cancha });
+  } catch (error) {
+    next(error);
+  }
+};
