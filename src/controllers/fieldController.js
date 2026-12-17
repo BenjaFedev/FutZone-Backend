@@ -1,4 +1,5 @@
 import Field from '../models/Field.js';
+import Booking from '../models/Booking.js';
 import { HttpError } from '../utils/httpError.js';
 import { subirImagenCloudinary, borrarImagenCloudinary } from '../utils/cloudinaryImage.js';
 
@@ -135,6 +136,38 @@ export const cambiarEstadoCancha = async (req, res, next) => {
     const mensaje = cancha.activa ? 'Cancha activada con éxito.' : 'Cancha desactivada con éxito.';
 
     res.status(200).json({ mensaje, cancha });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const eliminarCancha = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    const cancha = await Field.findById(id);
+
+    if (!cancha) {
+      throw new HttpError(404, 'Cancha no encontrada.');
+    }
+
+    const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Tucuman' });
+
+    const reservasFuturas = await Booking.countDocuments({
+      cancha: id,
+      estado: 'confirmada',
+      fecha: { $gte: hoy }
+    });
+
+    if (reservasFuturas > 0) {
+      throw new HttpError(409, `La cancha tiene ${reservasFuturas} reservas próximas. Desactivala en lugar de eliminarla.`);
+    }
+
+    await borrarImagenCloudinary(cancha.imagenId);
+
+    await cancha.deleteOne();
+
+    res.status(200).json({ mensaje: 'Cancha eliminada con éxito.' });
   } catch (error) {
     next(error);
   }
