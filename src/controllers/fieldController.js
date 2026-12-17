@@ -70,3 +70,41 @@ export const crearCancha = async (req, res, next) => {
     next(error);
   }
 };
+
+export const editarCancha = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    const cancha = await Field.findById(id);
+
+    if (!cancha) {
+      throw new HttpError(404, 'Cancha no encontrada.');
+    }
+
+    const { nombre, tipo, superficie, precioHora, apertura, cierre, techada, descripcion } = req.body;
+
+    const nombreEnUso = await Field.findOne({ nombre, _id: { $ne: id } });
+
+    if (nombreEnUso) {
+      throw new HttpError(409, 'Ya existe otra cancha con ese nombre.');
+    }
+
+    cancha.nombre = nombre;
+    cancha.tipo = tipo;
+    cancha.superficie = superficie;
+    cancha.precioHora = precioHora;
+    cancha.apertura = apertura;
+    cancha.cierre = cierre;
+    cancha.descripcion = descripcion;
+
+    if (techada !== undefined) {
+      cancha.techada = techada;
+    }
+
+    await cancha.save();
+
+    res.status(200).json({ mensaje: 'Cancha actualizada con éxito.', cancha });
+  } catch (error) {
+    next(error);
+  }
+};
