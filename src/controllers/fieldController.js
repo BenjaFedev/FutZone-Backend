@@ -172,3 +172,29 @@ export const eliminarCancha = async (req, res, next) => {
     next(error);
   }
 };
+
+export const listarCanchasAdmin = async (req, res, next) => {
+  try {
+    const { tipo, estado } = req.query;
+
+    const filtro = {};
+
+    if (tipo) {
+      filtro.tipo = tipo.toUpperCase();
+    }
+
+    if (estado === 'activas') {
+      filtro.activa = true;
+    }
+
+    if (estado === 'inactivas') {
+      filtro.activa = false;
+    }
+
+    const canchas = await Field.find(filtro).sort({ nombre: 1 });
+
+    res.status(200).json(canchas);
+  } catch (error) {
+    next(error);
+  }
+};
