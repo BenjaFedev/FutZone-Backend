@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { listarCanchas, obtenerCanchaPorId, crearCancha } from '../controllers/fieldController.js';
+import { listarCanchas, obtenerCanchaPorId, crearCancha, editarCancha } from '../controllers/fieldController.js';
 import { validarIdCancha, reglasCancha } from '../middlewares/validateField.js';
 import { validateRequest } from '../middlewares/validateRequest.js';
 import { autenticador } from '../middlewares/authMiddleware.js';
@@ -21,6 +21,18 @@ router.post(
   reglasCancha,
   validateRequest,
   crearCancha
+);
+
+router.put(
+  '/:id',
+  autenticador,
+  esAdmin,
+  validarIdCancha,
+  uploadImage.single('imagen'),
+  manejarErroresMulter,
+  reglasCancha,
+  validateRequest,
+  editarCancha
 );
 
 export default router;
