@@ -1,4 +1,3 @@
-
 import { Router } from 'express';
 import { body } from 'express-validator';
 import { health } from '../controllers/healthController.js';
@@ -37,6 +36,7 @@ import { esAdmin } from '../middlewares/adminMiddleware.js';
 import { uploadImage } from '../config/multer.js';
 import { reglasProducto } from '../middlewares/productValidation.js';
 import fieldRoutes from './field.routes.js';
+import bookingRoutes from './booking.routes.js';
 
 const router = Router();
 
@@ -190,5 +190,6 @@ router.post('/usuarios/logout', logoutUser);
 router.get('/usuarios/perfil', autenticador, getProfile);
 
 router.use('/canchas', fieldRoutes);
+router.use('/reservas', bookingRoutes);
 
 export default router;
