@@ -79,6 +79,11 @@ export const processOrderWebhook = async (req, res) => {
     }
 
     const pago = datosMP.transactions?.payments?.[0];
+    const reintentoPendiente =
+      (datosMP.status === 'action_required' &&
+        datosMP.status_detail === 'waiting_retry') ||
+      (pago?.status === 'processing' &&
+        pago.status_detail === 'deferred_retry');
 
     if (datosMP.status === 'processed' || pago?.status === 'processed') {
       const session = await mongoose.startSession();
@@ -131,10 +136,8 @@ export const processOrderWebhook = async (req, res) => {
         await session.endSession();
       }
     } else if (
-      pago?.status === 'failed' ||
       datosMP.status === 'failed' ||
-      pago?.status === 'canceled' ||
-      datosMP.status === 'canceled'
+      (pago?.status === 'failed' && !reintentoPendiente)
     ) {
       await Order.findOneAndUpdate(
         {
@@ -143,9 +146,20 @@ export const processOrderWebhook = async (req, res) => {
         },
         {
           $set: {
-            estado: pago?.status === 'failed' || datosMP.status === 'failed'
-              ? 'rechazado'
-              : 'cancelado',
+            estado: 'rechazado',
+            paymentId: pago?.id?.toString() || null
+          }
+        }
+      );
+    } else if (pago?.status === 'canceled' || datosMP.status === 'canceled') {
+      await Order.findOneAndUpdate(
+        {
+          _id: ordenExistente._id,
+          stockDescontado: false
+        },
+        {
+          $set: {
+            estado: 'cancelado',
             paymentId: pago?.id?.toString() || null
           }
         }
