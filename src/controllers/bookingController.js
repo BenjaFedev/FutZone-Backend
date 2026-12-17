@@ -145,3 +145,25 @@ export const cancelarReserva = async (req, res, next) => {
     next(error);
   }
 };
+
+
+export const listarReservasAdmin = async (req, res, next) => {
+  try {
+    const { fecha, cancha, estado } = req.query;
+
+    const filtro = {};
+
+    if (fecha) filtro.fecha = fecha;
+    if (cancha) filtro.cancha = cancha;
+    if (estado) filtro.estado = estado;
+
+    const reservas = await Booking.find(filtro)
+      .populate('usuario', 'nombre apellido email telefono')
+      .populate('cancha', 'nombre tipo')
+      .sort({ fecha: 1, hora: 1 });
+
+    res.status(200).json(reservas);
+  } catch (error) {
+    next(error);
+  }
+};
