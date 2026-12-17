@@ -80,7 +80,7 @@ export const processOrderWebhook = async (req, res) => {
 
     const pago = datosMP.transactions?.payments?.[0];
 
-    if (datosMP.status === 'processed') {
+    if (datosMP.status === 'processed' || pago?.status === 'processed') {
       const session = await mongoose.startSession();
 
       try {
@@ -131,7 +131,9 @@ export const processOrderWebhook = async (req, res) => {
         await session.endSession();
       }
     } else if (
+      pago?.status === 'failed' ||
       datosMP.status === 'failed' ||
+      pago?.status === 'canceled' ||
       datosMP.status === 'canceled'
     ) {
       await Order.findOneAndUpdate(
@@ -141,7 +143,9 @@ export const processOrderWebhook = async (req, res) => {
         },
         {
           $set: {
-            estado: datosMP.status === 'failed' ? 'rechazado' : 'cancelado',
+            estado: pago?.status === 'failed' || datosMP.status === 'failed'
+              ? 'rechazado'
+              : 'cancelado',
             paymentId: pago?.id?.toString() || null
           }
         }
