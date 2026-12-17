@@ -1,13 +1,271 @@
 
-import { randomUUID } from 'node:crypto';
 import Cart from '../models/Cart.js';
 import Order from '../models/Order.js';
 import Product from '../models/Product.js';
+
+const MP_PREFERENCES_URL = 'https://api.mercadopago.com/checkout/preferences';
+
+const obtenerTokenMP = () => {
+  const token = process.env.MP_ACCESS_TOKEN;
+
+  if (!token) {
+    throw new Error('Falta configurar MP_ACCESS_TOKEN.');
+  }
+
+  return token;
+};
+
+const obtenerUrlValida = (valor) => {
+  if (!valor) {
+    return null;
+  }
+
+  try {
+    const url = new URL(valor);
+
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+      return null;
+    }
+
+    return url.toString();
+  } catch {
+    return null;
+  }
+};
+
+const consultarPreferencia = async (preferenceId) => {
+  const respuesta = await fetch(
+    `${MP_PREFERENCES_URL}/${encodeURIComponent(preferenceId)}`,
+    {
+      headers: {
+        Authorization: `Bearer ${obtenerTokenMP()}`
+      },
+      signal: AbortSignal.timeout(10000)
+    }
+  );
+
+  if (respuesta.status === 404) {
+    return null;
+  }
+
+  if (!respuesta.ok) {
+    throw new Error(
+      `Mercado Pago respondió ${respuesta.status} al consultar la preferencia.`
+    );
+  }
+
+  return respuesta.json();
+};
+
+const buscarPreferenciaPorOrden = async (orderId) => {
+  const url = new URL(`${MP_PREFERENCES_URL}/search`);
+
+  url.searchParams.set('external_reference', String(orderId));
+  url.searchParams.set('limit', '20');
+
+  const respuesta = await fetch(url, {
+    headers: {
+      Authorization: `Bearer ${obtenerTokenMP()}`
+    },
+    signal: AbortSignal.timeout(10000)
+  });
+
+  if (!respuesta.ok) {
+    throw new Error(
+      `Mercado Pago respondió ${respuesta.status} al buscar preferencias.`
+    );
+  }
+
+  const datos = await respuesta.json();
+
+  const preferencias = Array.isArray(datos.elements)
+    ? datos.elements
+    : Array.isArray(datos.results)
+      ? datos.results
+      : [];
+
+  const preferenciaEncontrada = preferencias.find(
+    (preferencia) =>
+      String(preferencia.external_reference) === String(orderId) &&
+      preferencia.id
+  );
+
+  if (!preferenciaEncontrada) {
+    return null;
+  }
+
+  const preferenciaCompleta = await consultarPreferencia(
+    preferenciaEncontrada.id
+  );
+
+  if (
+    !preferenciaCompleta ||
+    String(preferenciaCompleta.external_reference) !== String(orderId) ||
+    !preferenciaCompleta.init_point
+  ) {
+    return null;
+  }
+
+  return preferenciaCompleta;
+};
+
+const recuperarPreferencia = async (orden) => {
+  if (orden.orderIdMP) {
+    const preferencia = await consultarPreferencia(orden.orderIdMP);
+
+    if (
+      preferencia &&
+      preferencia.init_point &&
+      String(preferencia.external_reference) === String(orden._id)
+    ) {
+      return preferencia;
+    }
+  }
+
+  const preferenciaExistente = await buscarPreferenciaPorOrden(orden._id);
+
+  if (preferenciaExistente) {
+    orden.orderIdMP = String(preferenciaExistente.id);
+    await orden.save();
+
+    return preferenciaExistente;
+  }
+
+  return null;
+};
+
+const crearPreferenciaMP = async (orden, email) => {
+  const successUrl = obtenerUrlValida(process.env.MP_SUCCESS_URL);
+  const pendingUrl = obtenerUrlValida(process.env.MP_PENDING_URL);
+  const failureUrl = obtenerUrlValida(process.env.MP_FAILURE_URL);
+  const notificationUrl = obtenerUrlValida(process.env.MP_WEBHOOK_URL);
+
+  if (!successUrl) {
+    throw new Error(
+      'MP_SUCCESS_URL falta o no contiene una URL válida.'
+    );
+  }
+
+  const backUrls = {
+    success: successUrl,
+    ...(pendingUrl ? { pending: pendingUrl } : {}),
+    ...(failureUrl ? { failure: failureUrl } : {})
+  };
+
+  const usarAutoReturn =
+    successUrl.startsWith('https://') &&
+    !successUrl.includes('localhost') &&
+    !successUrl.includes('127.0.0.1');
+
+  const cuerpoPreferencia = {
+    external_reference: orden._id.toString(),
+    payer: {
+      email
+    },
+    items: orden.items.map((item) => ({
+      title: item.nombre,
+      quantity: item.cantidad,
+      unit_price: item.precioUnitario,
+      currency_id: 'ARS',
+      ...(item.imagen && /^https?:\/\//i.test(item.imagen)
+        ? { picture_url: item.imagen }
+        : {})
+    })),
+    back_urls: backUrls,
+    ...(usarAutoReturn ? { auto_return: 'approved' } : {}),
+    ...(notificationUrl ? { notification_url: notificationUrl } : {})
+  };
+
+  const respuesta = await fetch(MP_PREFERENCES_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${obtenerTokenMP()}`
+    },
+    body: JSON.stringify(cuerpoPreferencia),
+    signal: AbortSignal.timeout(15000)
+  });
+
+  const datos = await respuesta.json().catch(() => ({}));
+
+  if (!respuesta.ok || !datos.id || !datos.init_point) {
+    throw new Error(
+      datos.message ||
+      `No se pudo crear la preferencia de Mercado Pago (${respuesta.status}).`
+    );
+  }
+
+  orden.orderIdMP = String(datos.id);
+  await orden.save();
+
+  return datos;
+};
+
+const responderCheckout = (res, orden, preferencia, status = 200) => {
+  return res.status(status).json({
+    mensaje: 'Checkout disponible.',
+    orden,
+    checkout_url: preferencia.init_point
+  });
+};
 
 export const createOrder = async (req, res, next) => {
   let orden;
 
   try {
+    const checkoutRequestId = req.body?.checkoutRequestId;
+
+    if (
+      typeof checkoutRequestId !== 'string' ||
+      !/^[a-f0-9-]{36}$/i.test(checkoutRequestId)
+    ) {
+      return res.status(400).json({
+        mensaje: 'Falta un checkoutRequestId válido para iniciar el checkout.'
+      });
+    }
+
+    orden = await Order.findOne({
+      usuario: req.user._id,
+      checkoutRequestId
+    });
+
+    if (orden) {
+      if (orden.estado === 'aprobado' || orden.stockDescontado) {
+        return res.status(409).json({
+          mensaje: 'Esta compra ya fue pagada.',
+          ordenId: orden._id
+        });
+      }
+
+      if (orden.estado !== 'pendiente') {
+        return res.status(409).json({
+          mensaje: 'Esta orden ya no está pendiente. Iniciá un nuevo checkout.',
+          ordenId: orden._id
+        });
+      }
+
+      const preferenciaRecuperada = await recuperarPreferencia(orden);
+
+      if (preferenciaRecuperada) {
+        return responderCheckout(
+          res,
+          orden,
+          preferenciaRecuperada
+        );
+      }
+
+      const preferencia = await crearPreferenciaMP(
+        orden,
+        req.user.email
+      );
+
+      return responderCheckout(
+        res,
+        orden,
+        preferencia
+      );
+    }
+
     const carrito = await Cart.findOne({
       usuario: req.user._id
     }).populate('items.producto');
@@ -43,76 +301,75 @@ export const createOrder = async (req, res, next) => {
       montoTotal += producto.precio * item.cantidad;
     }
 
-    orden = await Order.create({
-      usuario: req.user._id,
-      items: itemsOrden,
-      montoTotal,
-      estado: 'pendiente'
-    });
+    try {
+      orden = await Order.create({
+        usuario: req.user._id,
+        checkoutRequestId,
+        items: itemsOrden,
+        montoTotal,
+        estado: 'pendiente'
+      });
+    } catch (error) {
+      if (error.code === 11000) {
+        orden = await Order.findOne({
+          usuario: req.user._id,
+          checkoutRequestId
+        });
 
-    const token = process.env.MP_ACCESS_TOKEN;
+        if (!orden) {
+          throw error;
+        }
 
-    if (!token) {
-      throw new Error('Falta configurar MP_ACCESS_TOKEN.');
+        const preferenciaRecuperada = await recuperarPreferencia(orden);
+
+        if (preferenciaRecuperada) {
+          return responderCheckout(
+            res,
+            orden,
+            preferenciaRecuperada
+          );
+        }
+      } else {
+        throw error;
+      }
     }
 
-    const respuestaMP = await fetch('https://api.mercadopago.com/checkout/preferences', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-        'X-Idempotency-Key': randomUUID()
-      },
-      body: JSON.stringify({
-        external_reference: orden._id.toString(),
-        payer: {
-          email: req.user.email
-        },
-        items: itemsOrden.map((item) => ({
-          title: item.nombre,
-          quantity: item.cantidad,
-          unit_price: item.precioUnitario,
-          currency_id: 'ARS',
-          picture_url: item.imagen || undefined
-        })),
-        back_urls: {
-          success: process.env.MP_SUCCESS_URL,
-          pending: process.env.MP_PENDING_URL,
-          failure: process.env.MP_FAILURE_URL
-        },
-        auto_return: 'approved',
-        notification_url: process.env.MP_WEBHOOK_URL
-      })
-    });
-
-    const datosMP = await respuestaMP.json();
-
-    if (!respuestaMP.ok || !datosMP.init_point || !datosMP.id) {
-      throw new Error(
-        datosMP.message || 'No se pudo crear la orden en Mercado Pago.'
-      );
-    }
-
-    orden.orderIdMP = datosMP.id;
-    await orden.save();
-
-    return res.status(201).json({
-      mensaje: 'Orden creada correctamente.',
+    const preferencia = await crearPreferenciaMP(
       orden,
-      checkout_url: datosMP.init_point
-    });
+      req.user.email
+    );
+
+    return responderCheckout(
+      res,
+      orden,
+      preferencia,
+      201
+    );
   } catch (error) {
+    console.error(
+      'Error iniciando o recuperando checkout de FutZone:',
+      error
+    );
+
     if (orden?._id) {
-      await Order.findByIdAndDelete(orden._id).catch(() => {});
+      return res.status(502).json({
+        mensaje:
+          'No se pudo confirmar el checkout. La orden quedó pendiente; reintentá con el mismo checkoutRequestId para recuperarla.',
+        ordenId: orden._id
+      });
     }
 
-    if (error.message?.includes('Mercado Pago')) {
+    if (
+      error.message?.includes('Mercado Pago') ||
+      error.message?.includes('MP_ACCESS_TOKEN') ||
+      error.message?.includes('MP_SUCCESS_URL')
+    ) {
       return res.status(502).json({
         mensaje: error.message
       });
     }
 
-    next(error);
+    return next(error);
   }
 };
 
