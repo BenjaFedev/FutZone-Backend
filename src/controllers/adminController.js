@@ -28,3 +28,37 @@ export const listarUsuarios = async (req, res, next) => {
     next(error);
   }
 };
+
+
+export const cambiarEstadoUsuario = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    if (id === req.user._id.toString()) {
+      throw new HttpError(400, 'No podés suspender tu propia cuenta.');
+    }
+
+    const usuario = await User.findById(id);
+
+    if (!usuario) {
+      throw new HttpError(404, 'Usuario no encontrado.');
+    }
+
+    if (usuario.rol === 'admin') {
+      throw new HttpError(400, 'No podés suspender a otro administrador.');
+    }
+
+    const usuarioActualizado = await User.findByIdAndUpdate(
+      id,
+      { activo: !usuario.activo },
+      { new: true }
+    );
+
+    res.status(200).json({
+      mensaje: usuarioActualizado.activo ? 'Usuario reactivado con éxito.' : 'Usuario suspendido con éxito.',
+      usuario: usuarioActualizado
+    });
+  } catch (error) {
+    next(error);
+  }
+};
