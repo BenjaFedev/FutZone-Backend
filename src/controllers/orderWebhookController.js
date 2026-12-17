@@ -1,4 +1,3 @@
-
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import mongoose from 'mongoose';
 import Order from '../models/Order.js';
@@ -26,22 +25,17 @@ const validarFirma = (req) => {
     return false;
   }
 
-  let manifest = `id:${dataId};`;
+  const idNormalizado = /^[a-zA-Z0-9]+$/.test(dataId)
+    ? dataId.toLowerCase()
+    : dataId;
+  let manifest = `id:${idNormalizado};`;
 
-  if (requestId) {
-    manifest += `request-id:${requestId};`;
-  }
-
+  if (requestId) manifest += `request-id:${requestId};`;
   manifest += `ts:${partes.ts};`;
 
-  const hash = createHmac('sha256', secret)
-    .update(manifest)
-    .digest();
-
+  const hash = createHmac('sha256', secret).update(manifest).digest();
   const recibido = Buffer.from(partes.v1, 'hex');
-
-  return recibido.length === hash.length &&
-    timingSafeEqual(recibido, hash);
+  return recibido.length === hash.length && timingSafeEqual(recibido, hash);
 };
 
 export const processOrderWebhook = async (req, res) => {
@@ -51,105 +45,71 @@ export const processOrderWebhook = async (req, res) => {
       return res.sendStatus(200);
     }
 
-    const orderIdMP = req.query['data.id'];
-
+    const paymentId = req.query['data.id'];
     const respuestaMP = await fetch(
-      `https://api.mercadopago.com/v1/orders/${encodeURIComponent(orderIdMP)}`,
-      {
-        headers: {
-          Authorization: `Bearer ${process.env.MP_ACCESS_TOKEN}`
-        }
-      }
+      `https://api.mercadopago.com/v1/payments/${encodeURIComponent(paymentId)}`,
+      { headers: { Authorization: `Bearer ${process.env.MP_ACCESS_TOKEN}` } }
     );
 
     if (!respuestaMP.ok) {
-      console.error('No se pudo consultar la orden en Mercado Pago.');
+      console.error('No se pudo consultar el pago en Mercado Pago.', respuestaMP.status);
       return res.sendStatus(200);
     }
 
-    const datosMP = await respuestaMP.json();
+    const pago = await respuestaMP.json();
+    const orden = await Order.findById(pago.external_reference);
 
-    const ordenExistente = await Order.findOne({
-      orderIdMP: String(datosMP.id)
-    });
-
-    if (!ordenExistente) {
-      console.warn('No se encontró una orden local asociada al webhook.');
+    if (!orden) {
+      console.warn('No se encontró la orden local asociada al pago.');
       return res.sendStatus(200);
     }
 
-    const pago = datosMP.transactions?.payments?.[0];
-
-    if (datosMP.status === 'processed' || pago?.status === 'processed') {
+    if (pago.status === 'approved') {
       const session = await mongoose.startSession();
-
       try {
         await session.withTransaction(async () => {
-          const orden = await Order.findOne({
-            _id: ordenExistente._id
-          }).session(session);
+          const ordenActual = await Order.findById(orden._id).session(session);
+          if (!ordenActual) throw new Error('No se encontró la orden local.');
 
-          if (!orden) {
-            throw new Error('No se encontró la orden local.');
-          }
-
-          if (!orden.stockDescontado) {
-            for (const item of orden.items) {
+          if (!ordenActual.stockDescontado) {
+            for (const item of ordenActual.items) {
               const resultado = await Product.updateOne(
-                {
-                  _id: item.producto,
-                  stock: { $gte: item.cantidad }
-                },
-                {
-                  $inc: { stock: -item.cantidad }
-                },
+                { _id: item.producto, stock: { $gte: item.cantidad } },
+                { $inc: { stock: -item.cantidad } },
                 { session }
               );
-
               if (resultado.modifiedCount !== 1) {
-                throw new Error(
-                  `Stock insuficiente para el producto ${item.nombre}.`
-                );
+                throw new Error(`Stock insuficiente para el producto ${item.nombre}.`);
               }
             }
 
-            orden.stockDescontado = true;
-
+            ordenActual.stockDescontado = true;
             await Cart.findOneAndUpdate(
-              { usuario: orden.usuario },
+              { usuario: ordenActual.usuario },
               { $set: { items: [] } },
               { session }
             );
           }
 
-          orden.estado = 'aprobado';
-          orden.paymentId = pago?.id?.toString() || null;
-
-          await orden.save({ session });
+          ordenActual.estado = 'aprobado';
+          ordenActual.paymentId = String(pago.id);
+          await ordenActual.save({ session });
         });
       } finally {
         await session.endSession();
       }
-    } else if (
-      pago?.status === 'failed' ||
-      datosMP.status === 'failed' ||
-      pago?.status === 'canceled' ||
-      datosMP.status === 'canceled'
-    ) {
+    } else if (pago.status === 'rejected') {
       await Order.findOneAndUpdate(
-        {
-          _id: ordenExistente._id,
-          stockDescontado: false
-        },
-        {
-          $set: {
-            estado: pago?.status === 'failed' || datosMP.status === 'failed'
-              ? 'rechazado'
-              : 'cancelado',
-            paymentId: pago?.id?.toString() || null
-          }
-        }
+        { _id: orden._id, stockDescontado: false },
+        { $set: { estado: 'rechazado', paymentId: String(pago.id) } }
       );
+    } else if (pago.status === 'cancelled') {
+      await Order.findOneAndUpdate(
+        { _id: orden._id, stockDescontado: false },
+        { $set: { estado: 'cancelado', paymentId: String(pago.id) } }
+      );
+    } else {
+      console.log('Pago aún no terminal:', pago.status, pago.status_detail);
     }
 
     return res.sendStatus(200);
