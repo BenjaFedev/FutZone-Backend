@@ -11,7 +11,7 @@ export const listarUsuarios = async (req, res, next) => {
   try {
     const { q, estado } = req.query;
 
-    const filtro = {};
+    const filtro = { eliminado: { $ne: true } };
 
     if (q) {
       const busqueda = new RegExp(escaparTexto(q), 'i');
@@ -29,6 +29,25 @@ export const listarUsuarios = async (req, res, next) => {
   }
 };
 
+export const obtenerUsuarioPorId = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    const usuario = await User.findOne({ _id: id, eliminado: { $ne: true } });
+
+    if (!usuario) {
+      throw new HttpError(404, 'Usuario no encontrado.');
+    }
+
+    const reservas = await Booking.find({ usuario: id })
+      .populate('cancha', 'nombre tipo')
+      .sort({ fecha: -1, hora: -1 });
+
+    res.status(200).json({ usuario, reservas });
+  } catch (error) {
+    next(error);
+  }
+};
 
 export const cambiarEstadoUsuario = async (req, res, next) => {
   try {
@@ -40,7 +59,7 @@ export const cambiarEstadoUsuario = async (req, res, next) => {
 
     const usuario = await User.findById(id);
 
-    if (!usuario) {
+    if (!usuario || usuario.eliminado) {
       throw new HttpError(404, 'Usuario no encontrado.');
     }
 
@@ -63,6 +82,36 @@ export const cambiarEstadoUsuario = async (req, res, next) => {
   }
 };
 
+export const eliminarUsuario = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    if (id === req.user._id.toString()) {
+      throw new HttpError(400, 'No podés eliminar tu propia cuenta.');
+    }
+
+    const usuario = await User.findById(id);
+
+    if (!usuario || usuario.eliminado) {
+      throw new HttpError(404, 'Usuario no encontrado.');
+    }
+
+    if (usuario.rol === 'admin') {
+      throw new HttpError(400, 'No podés eliminar a otro administrador.');
+    }
+
+    await User.findByIdAndUpdate(id, { eliminado: true, eliminadoEn: new Date(), activo: false });
+
+    await Booking.updateMany(
+      { usuario: id, estado: 'confirmada', fecha: { $gte: fechaHoy() } },
+      { estado: 'cancelada' }
+    );
+
+    res.status(200).json({ mensaje: 'Usuario eliminado. Sus datos se borrarán definitivamente en 30 días.' });
+  } catch (error) {
+    next(error);
+  }
+};
 
 export const obtenerResumen = async (req, res, next) => {
   try {
@@ -72,7 +121,7 @@ export const obtenerResumen = async (req, res, next) => {
       Booking.countDocuments({ fecha: hoy, estado: 'confirmada' }),
       Booking.countDocuments({ fecha: { $gt: hoy }, estado: 'confirmada' }),
       Field.countDocuments({ activa: true }),
-      User.countDocuments({ rol: 'cliente' }),
+      User.countDocuments({ rol: 'cliente', eliminado: { $ne: true } }),
       Order.find({ estado: 'aprobado' }).select('montoTotal')
     ]);
 
