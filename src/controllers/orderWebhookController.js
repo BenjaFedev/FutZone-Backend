@@ -26,7 +26,11 @@ const validarFirma = (req) => {
     return false;
   }
 
-  let manifest = `id:${dataId};`;
+  const idNormalizado = /^[a-zA-Z0-9]+$/.test(dataId)
+    ? dataId.toLowerCase()
+    : dataId;
+
+  let manifest = `id:${idNormalizado};`;
 
   if (requestId) {
     manifest += `request-id:${requestId};`;
@@ -34,10 +38,7 @@ const validarFirma = (req) => {
 
   manifest += `ts:${partes.ts};`;
 
-  const hash = createHmac('sha256', secret)
-    .update(manifest)
-    .digest();
-
+  const hash = createHmac('sha256', secret).update(manifest).digest();
   const recibido = Buffer.from(partes.v1, 'hex');
 
   return recibido.length === hash.length &&
@@ -79,6 +80,7 @@ export const processOrderWebhook = async (req, res) => {
     }
 
     const pago = datosMP.transactions?.payments?.[0];
+
     const reintentoPendiente =
       (datosMP.status === 'action_required' &&
         datosMP.status_detail === 'waiting_retry') ||
@@ -151,7 +153,10 @@ export const processOrderWebhook = async (req, res) => {
           }
         }
       );
-    } else if (pago?.status === 'canceled' || datosMP.status === 'canceled') {
+    } else if (
+      pago?.status === 'canceled' ||
+      datosMP.status === 'canceled'
+    ) {
       await Order.findOneAndUpdate(
         {
           _id: ordenExistente._id,
