@@ -105,3 +105,43 @@ export const listarMisReservas = async (req, res, next) => {
     next(error);
   }
 };
+
+
+export const cancelarReserva = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    const reserva = await Booking.findById(id);
+
+    if (!reserva) {
+      throw new HttpError(404, 'Reserva no encontrada.');
+    }
+
+    const esAdmin = req.user.rol === 'admin';
+    const esDueno = reserva.usuario.toString() === req.user._id.toString();
+
+    if (!esAdmin && !esDueno) {
+      throw new HttpError(403, 'No podés cancelar una reserva de otro usuario.');
+    }
+
+    if (reserva.estado === 'cancelada') {
+      throw new HttpError(400, 'La reserva ya está cancelada.');
+    }
+
+    if (!esAdmin) {
+      const hoy = fechaHoy();
+      const faltanMinutos = Number(reserva.hora.slice(0, 2)) * 60 - minutosAhora();
+
+      if (reserva.fecha < hoy || (reserva.fecha === hoy && faltanMinutos < 120)) {
+        throw new HttpError(400, 'Solo podés cancelar hasta 2 horas antes del turno. Comunicate con el complejo.');
+      }
+    }
+
+    reserva.estado = 'cancelada';
+    await reserva.save();
+
+    res.status(200).json({ mensaje: 'Reserva cancelada con éxito.', reserva });
+  } catch (error) {
+    next(error);
+  }
+};
