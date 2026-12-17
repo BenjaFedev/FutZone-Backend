@@ -47,6 +47,11 @@ const validarFirma = (req) => {
 
 export const processOrderWebhook = async (req, res) => {
   try {
+    console.log('Webhook MP recibido:', {
+      tipo: req.query.type,
+      dataId: req.query['data.id']
+    });
+
     if (!validarFirma(req)) {
       console.warn('Webhook de Mercado Pago recibido con firma inválida.');
       return res.sendStatus(200);
@@ -64,15 +69,35 @@ export const processOrderWebhook = async (req, res) => {
     );
 
     if (!respuestaMP.ok) {
-      console.error('No se pudo consultar la orden en Mercado Pago.');
+      console.error(
+        'No se pudo consultar la orden en Mercado Pago.',
+        respuestaMP.status
+      );
       return res.sendStatus(200);
     }
 
     const datosMP = await respuestaMP.json();
 
+    console.log('Webhook MP - estado de orden:', datosMP.status);
+    console.log('Webhook MP - detalle:', datosMP.status_detail);
+    console.log(
+      'Webhook MP - pagos:',
+      JSON.stringify(datosMP.transactions?.payments)
+    );
+    console.log(
+      'Webhook MP - external_reference:',
+      datosMP.external_reference
+    );
+
     const ordenExistente = await Order.findOne({
       orderIdMP: String(datosMP.id)
     });
+
+    console.log(
+      'Webhook MP - orden local encontrada:',
+      Boolean(ordenExistente)
+    );
+    console.log('Webhook MP - ID de orden MP:', datosMP.id);
 
     if (!ordenExistente) {
       console.warn('No se encontró una orden local asociada al webhook.');
@@ -133,6 +158,11 @@ export const processOrderWebhook = async (req, res) => {
           orden.paymentId = pago?.id?.toString() || null;
 
           await orden.save({ session });
+
+          console.log(
+            'Webhook MP - orden aprobada y stock procesado:',
+            orden._id.toString()
+          );
         });
       } finally {
         await session.endSession();
@@ -153,6 +183,11 @@ export const processOrderWebhook = async (req, res) => {
           }
         }
       );
+
+      console.log(
+        'Webhook MP - orden rechazada:',
+        ordenExistente._id.toString()
+      );
     } else if (
       pago?.status === 'canceled' ||
       datosMP.status === 'canceled'
@@ -168,6 +203,17 @@ export const processOrderWebhook = async (req, res) => {
             paymentId: pago?.id?.toString() || null
           }
         }
+      );
+
+      console.log(
+        'Webhook MP - orden cancelada:',
+        ordenExistente._id.toString()
+      );
+    } else {
+      console.log(
+        'Webhook MP - orden sin cambio de estado:',
+        datosMP.status,
+        datosMP.status_detail
       );
     }
 
