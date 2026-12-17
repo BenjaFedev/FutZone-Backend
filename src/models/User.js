@@ -1,4 +1,3 @@
-
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
 
@@ -44,6 +43,14 @@ const userSchema = new mongoose.Schema({
     type: Boolean,
     default: true
   },
+  eliminado: {
+    type: Boolean,
+    default: false
+  },
+  eliminadoEn: {
+    type: Date,
+    default: null
+  },
   isVerified: {
     type: Boolean,
     default: false
@@ -68,6 +75,8 @@ const userSchema = new mongoose.Schema({
     }
   }
 });
+
+userSchema.index({ eliminadoEn: 1 }, { expireAfterSeconds: 60 * 60 * 24 * 30 });
 
 userSchema.pre('save', async function () {
   if (!this.isModified('password')) return;
