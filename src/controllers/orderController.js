@@ -82,7 +82,10 @@ export const createOrder = async (req, res, next) => {
             success_url: process.env.MP_SUCCESS_URL,
             pending_url: process.env.MP_PENDING_URL,
             failure_url: process.env.MP_FAILURE_URL,
-            auto_return: 'approved'
+            auto_return: 'approved',
+            retries: {
+              allowed: process.env.MP_RETRIES_ALLOWED === 'true'
+            }
           }
         }
       })
@@ -115,6 +118,92 @@ export const createOrder = async (req, res, next) => {
       });
     }
 
+    next(error);
+  }
+};
+
+export const getMyOrders = async (req, res, next) => {
+  try {
+    const ordenes = await Order.find({
+      usuario: req.user._id
+    }).sort({ createdAt: -1 });
+
+    return res.status(200).json({
+      ordenes
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getAllOrders = async (req, res, next) => {
+  try {
+    const { estado, desde, hasta } = req.query;
+    const filtros = {};
+
+    const estadosPermitidos = [
+      'pendiente',
+      'aprobado',
+      'rechazado',
+      'cancelado'
+    ];
+
+    if (estado) {
+      if (!estadosPermitidos.includes(estado)) {
+        return res.status(400).json({
+          mensaje: 'El estado indicado no es válido.'
+        });
+      }
+
+      filtros.estado = estado;
+    }
+
+    if (desde || hasta) {
+      const fechaDesde = desde ? new Date(desde) : null;
+      const fechaHasta = hasta ? new Date(hasta) : null;
+
+      if (
+        (fechaDesde && Number.isNaN(fechaDesde.getTime())) ||
+        (fechaHasta && Number.isNaN(fechaHasta.getTime()))
+      ) {
+        return res.status(400).json({
+          mensaje: 'Las fechas indicadas no son válidas.'
+        });
+      }
+
+      if (desde && /^\d{4}-\d{2}-\d{2}$/.test(desde)) {
+        fechaDesde.setUTCHours(0, 0, 0, 0);
+      }
+
+      if (hasta && /^\d{4}-\d{2}-\d{2}$/.test(hasta)) {
+        fechaHasta.setUTCHours(23, 59, 59, 999);
+      }
+
+      if (fechaDesde && fechaHasta && fechaDesde > fechaHasta) {
+        return res.status(400).json({
+          mensaje: 'La fecha desde no puede ser posterior a la fecha hasta.'
+        });
+      }
+
+      filtros.createdAt = {};
+
+      if (fechaDesde) {
+        filtros.createdAt.$gte = fechaDesde;
+      }
+
+      if (fechaHasta) {
+        filtros.createdAt.$lte = fechaHasta;
+      }
+    }
+
+    const ordenes = await Order.find(filtros)
+      .populate('usuario', 'nombre apellido email')
+      .sort({ createdAt: -1 });
+
+    return res.status(200).json({
+      ordenes
+    });
+  } catch (error) {
     next(error);
   }
 };

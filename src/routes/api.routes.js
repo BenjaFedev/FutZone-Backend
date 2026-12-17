@@ -25,7 +25,11 @@ import {
   removeCartItem,
   clearCart
 } from '../controllers/cartController.js';
-import { createOrder } from '../controllers/orderController.js';
+import {
+  createOrder,
+  getMyOrders,
+  getAllOrders
+} from '../controllers/orderController.js';
 import { processOrderWebhook } from '../controllers/orderWebhookController.js';
 import { validateRequest } from '../middlewares/validateRequest.js';
 import { autenticador } from '../middlewares/authMiddleware.js';
@@ -174,6 +178,8 @@ router.delete('/carrito/items/:productoId', autenticador, removeCartItem);
 router.delete('/carrito', autenticador, clearCart);
 
 router.post('/ordenes', autenticador, createOrder);
+router.get('/ordenes/mias', autenticador, getMyOrders);
+router.get('/ordenes', autenticador, esAdmin, getAllOrders);
 router.post('/ordenes/webhook', processOrderWebhook);
 
 router.post('/usuarios/registro', registerValidation, validateRequest, registerUser);
