@@ -56,7 +56,7 @@ export const createOrder = async (req, res, next) => {
       throw new Error('Falta configurar MP_ACCESS_TOKEN.');
     }
 
-    const respuestaMP = await fetch('https://api.mercadopago.com/v1/orders', {
+    const respuestaMP = await fetch('https://api.mercadopago.com/checkout/preferences', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -64,10 +64,6 @@ export const createOrder = async (req, res, next) => {
         'X-Idempotency-Key': randomUUID()
       },
       body: JSON.stringify({
-        type: 'online',
-        processing_mode: 'manual',
-        capture_mode: 'automatic_async',
-        total_amount: montoTotal.toFixed(2),
         external_reference: orden._id.toString(),
         payer: {
           email: req.user.email
@@ -75,25 +71,23 @@ export const createOrder = async (req, res, next) => {
         items: itemsOrden.map((item) => ({
           title: item.nombre,
           quantity: item.cantidad,
-          unit_price: item.precioUnitario.toFixed(2)
+          unit_price: item.precioUnitario,
+          currency_id: 'ARS',
+          picture_url: item.imagen || undefined
         })),
-        config: {
-          online: {
-            success_url: process.env.MP_SUCCESS_URL,
-            pending_url: process.env.MP_PENDING_URL,
-            failure_url: process.env.MP_FAILURE_URL,
-            auto_return: 'approved',
-            retries: {
-              allowed: process.env.MP_RETRIES_ALLOWED === 'true'
-            }
-          }
-        }
+        back_urls: {
+          success: process.env.MP_SUCCESS_URL,
+          pending: process.env.MP_PENDING_URL,
+          failure: process.env.MP_FAILURE_URL
+        },
+        auto_return: 'approved',
+        notification_url: process.env.MP_WEBHOOK_URL
       })
     });
 
     const datosMP = await respuestaMP.json();
 
-    if (!respuestaMP.ok || !datosMP.checkout_url || !datosMP.id) {
+    if (!respuestaMP.ok || !datosMP.init_point || !datosMP.id) {
       throw new Error(
         datosMP.message || 'No se pudo crear la orden en Mercado Pago.'
       );
@@ -105,7 +99,7 @@ export const createOrder = async (req, res, next) => {
     return res.status(201).json({
       mensaje: 'Orden creada correctamente.',
       orden,
-      checkout_url: datosMP.checkout_url
+      checkout_url: datosMP.init_point
     });
   } catch (error) {
     if (orden?._id) {
