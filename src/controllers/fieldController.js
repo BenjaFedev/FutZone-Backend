@@ -1,6 +1,6 @@
 import Field from '../models/Field.js';
 import { HttpError } from '../utils/httpError.js';
-import { subirImagenCloudinary } from '../utils/cloudinaryImage.js';
+import { subirImagenCloudinary, borrarImagenCloudinary } from '../utils/cloudinaryImage.js';
 
 export const listarCanchas = async (req, res, next) => {
   try {
@@ -99,6 +99,15 @@ export const editarCancha = async (req, res, next) => {
 
     if (techada !== undefined) {
       cancha.techada = techada;
+    }
+
+    if (req.file) {
+      const imagenSubida = await subirImagenCloudinary(req.file.buffer, 'futzone/canchas');
+
+      await borrarImagenCloudinary(cancha.imagenId);
+
+      cancha.imagen = imagenSubida.secure_url;
+      cancha.imagenId = imagenSubida.public_id;
     }
 
     await cancha.save();
