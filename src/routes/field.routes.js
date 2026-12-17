@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { listarCanchas, obtenerCanchaPorId, crearCancha, editarCancha } from '../controllers/fieldController.js';
+import { listarCanchas, obtenerCanchaPorId, crearCancha, editarCancha, cambiarEstadoCancha } from '../controllers/fieldController.js';
 import { validarIdCancha, reglasCancha } from '../middlewares/validateField.js';
 import { validateRequest } from '../middlewares/validateRequest.js';
 import { autenticador } from '../middlewares/authMiddleware.js';
@@ -33,6 +33,15 @@ router.put(
   reglasCancha,
   validateRequest,
   editarCancha
+);
+
+router.patch(
+  '/:id/estado',
+  autenticador,
+  esAdmin,
+  validarIdCancha,
+  validateRequest,
+  cambiarEstadoCancha
 );
 
 export default router;
