@@ -1,4 +1,3 @@
-
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import mongoose from 'mongoose';
 import Order from '../models/Order.js';
@@ -237,6 +236,10 @@ const procesarPagoAprobado = async (pago, orden) => {
 
 export const processOrderWebhook = async (req, res) => {
   try {
+    if (req.query.id && req.query.topic) {
+      return res.sendStatus(200);
+    }
+
     const tipo = req.query.type || req.body?.type;
 
     if (tipo && tipo !== 'payment') {
