@@ -49,3 +49,46 @@ export const obtenerDisponibilidad = async (req, res, next) => {
     next(error);
   }
 };
+
+
+export const crearReserva = async (req, res, next) => {
+  try {
+    const { cancha: canchaId, fecha, hora } = req.body;
+
+    validarRangoFecha(fecha);
+
+    if (fecha === fechaHoy() && Number(hora.slice(0, 2)) * 60 <= minutosAhora()) {
+      throw new HttpError(400, 'Ese horario ya pasó, elegí otro.');
+    }
+
+    const cancha = await Field.findOne({ _id: canchaId, activa: true });
+
+    if (!cancha) {
+      throw new HttpError(404, 'Cancha no encontrada.');
+    }
+
+    if (!generarTurnos(cancha.apertura, cancha.cierre).includes(hora)) {
+      throw new HttpError(400, 'Ese horario está fuera del horario de la cancha.');
+    }
+
+    try {
+      const reserva = await Booking.create({
+        usuario: req.user._id,
+        cancha: canchaId,
+        fecha,
+        hora,
+        precio: cancha.precioHora
+      });
+
+      res.status(201).json({ mensaje: '¡Reserva confirmada!', reserva });
+    } catch (error) {
+      if (error.code === 11000) {
+        throw new HttpError(409, 'Ese horario ya fue reservado, elegí otro.');
+      }
+
+      throw error;
+    }
+  } catch (error) {
+    next(error);
+  }
+};
