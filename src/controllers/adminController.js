@@ -62,3 +62,31 @@ export const cambiarEstadoUsuario = async (req, res, next) => {
     next(error);
   }
 };
+
+
+export const obtenerResumen = async (req, res, next) => {
+  try {
+    const hoy = fechaHoy();
+
+    const [reservasHoy, reservasProximas, canchasActivas, clientes, ventas] = await Promise.all([
+      Booking.countDocuments({ fecha: hoy, estado: 'confirmada' }),
+      Booking.countDocuments({ fecha: { $gt: hoy }, estado: 'confirmada' }),
+      Field.countDocuments({ activa: true }),
+      User.countDocuments({ rol: 'cliente' }),
+      Order.find({ estado: 'aprobado' }).select('montoTotal')
+    ]);
+
+    const totalVentas = ventas.reduce((total, orden) => total + orden.montoTotal, 0);
+
+    res.status(200).json({
+      reservasHoy,
+      reservasProximas,
+      canchasActivas,
+      clientes,
+      cantidadVentas: ventas.length,
+      totalVentas
+    });
+  } catch (error) {
+    next(error);
+  }
+};
