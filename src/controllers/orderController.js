@@ -82,7 +82,10 @@ export const createOrder = async (req, res, next) => {
             success_url: process.env.MP_SUCCESS_URL,
             pending_url: process.env.MP_PENDING_URL,
             failure_url: process.env.MP_FAILURE_URL,
-            auto_return: 'approved'
+            auto_return: 'approved',
+            retries: {
+              allowed: process.env.MP_RETRIES_ALLOWED === 'true'
+            }
           }
         }
       })
