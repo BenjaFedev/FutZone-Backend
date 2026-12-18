@@ -18,6 +18,21 @@ export const validarDisponibilidad = [
     .withMessage('La fecha debe tener formato AAAA-MM-DD.')
 ];
 
+export const validarFiltroReservas = [
+  query('fecha')
+    .optional()
+    .matches(formatoFecha)
+    .withMessage('La fecha debe tener formato AAAA-MM-DD.'),
+  query('cancha')
+    .optional()
+    .isMongoId()
+    .withMessage('El ID de la cancha no es válido.'),
+  query('estado')
+    .optional()
+    .isIn(['confirmada', 'cancelada'])
+    .withMessage('El estado debe ser confirmada o cancelada.')
+];
+
 export const reglasReserva = [
   body('cancha')
     .isMongoId()
