@@ -48,6 +48,41 @@ export const getProducts = async (req, res, next) => {
   }
 };
 
+// Listado administrativo: incluye productos activos e inactivos.
+export const getAllProductsAdmin = async (req, res, next) => {
+  try {
+    const { categoria, q, estado, destacado, orden } = req.query;
+    const filtros = {};
+
+    if (categoria) filtros.categoria = categoria;
+    if (q) filtros.nombre = { $regex: q, $options: 'i' };
+
+    if (estado === 'activo') {
+      filtros.activo = true;
+    } else if (estado === 'inactivo') {
+      filtros.activo = false;
+    }
+
+    if (destacado === 'true') {
+      filtros.destacado = true;
+    }
+
+    let consulta = Product.find(filtros);
+
+    if (orden === 'precio_asc') {
+      consulta = consulta.sort({ precio: 1 });
+    } else {
+      consulta = consulta.sort({ createdAt: -1 });
+    }
+
+    const productos = await consulta;
+
+    return res.status(200).json({ productos });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const getProductById = async (req, res, next) => {
   try {
     const producto = await Product.findOne({
@@ -151,6 +186,12 @@ export const deleteProduct = async (req, res, next) => {
       return res.status(404).json({ mensaje: 'Producto no encontrado' });
     }
 
+    if (!producto.activo) {
+      return res.status(400).json({
+        mensaje: 'El producto ya está dado de baja'
+      });
+    }
+
     producto.activo = false;
     await producto.save();
 
@@ -158,6 +199,35 @@ export const deleteProduct = async (req, res, next) => {
 
     return res.status(200).json({
       mensaje: 'Producto eliminado correctamente'
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Reactiva un producto dado de baja.
+export const reactivateProduct = async (req, res, next) => {
+  try {
+    const producto = await Product.findById(req.params.id);
+
+    if (!producto) {
+      return res.status(404).json({
+        mensaje: 'Producto no encontrado'
+      });
+    }
+
+    if (producto.activo) {
+      return res.status(400).json({
+        mensaje: 'El producto ya está activo'
+      });
+    }
+
+    producto.activo = true;
+    await producto.save();
+
+    return res.status(200).json({
+      mensaje: 'Producto reactivado correctamente',
+      producto
     });
   } catch (error) {
     next(error);

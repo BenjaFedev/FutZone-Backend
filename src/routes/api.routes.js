@@ -1,6 +1,8 @@
+
 import { Router } from 'express';
 import { body } from 'express-validator';
 import { health } from '../controllers/healthController.js';
+
 import {
   registerUser,
   verifyUser,
@@ -9,14 +11,18 @@ import {
   logoutUser,
   getProfile
 } from '../controllers/userController.js';
+
 import {
   getProducts,
+  getAllProductsAdmin,
   getProductById,
   createProduct,
   updateProduct,
   deleteProduct,
+  reactivateProduct,
   toggleProductFeatured
 } from '../controllers/productController.js';
+
 import {
   getCart,
   addCartItem,
@@ -24,17 +30,20 @@ import {
   removeCartItem,
   clearCart
 } from '../controllers/cartController.js';
+
 import {
   createOrder,
   getMyOrders,
   getAllOrders
 } from '../controllers/orderController.js';
+
 import { processOrderWebhook } from '../controllers/orderWebhookController.js';
 import { validateRequest } from '../middlewares/validateRequest.js';
 import { autenticador } from '../middlewares/authMiddleware.js';
 import { esAdmin } from '../middlewares/adminMiddleware.js';
 import { uploadImage } from '../config/multer.js';
 import { reglasProducto } from '../middlewares/productValidation.js';
+
 import fieldRoutes from './field.routes.js';
 import bookingRoutes from './booking.routes.js';
 
@@ -122,9 +131,21 @@ const cartQuantityValidation = [
     .toInt()
 ];
 
+// Productos públicos: solamente activos.
 router.get('/productos', getProducts);
+
+// Listado administrativo: activos e inactivos.
+router.get(
+  '/productos/admin',
+  autenticador,
+  esAdmin,
+  getAllProductsAdmin
+);
+
+// Detalle público: solamente activos.
 router.get('/productos/:id', getProductById);
 
+// Crear producto.
 router.post(
   '/productos',
   autenticador,
@@ -135,6 +156,7 @@ router.post(
   createProduct
 );
 
+// Actualizar producto.
 router.put(
   '/productos/:id',
   autenticador,
@@ -145,17 +167,35 @@ router.put(
   updateProduct
 );
 
-router.delete('/productos/:id', autenticador, esAdmin, deleteProduct);
+// Baja lógica.
+router.delete(
+  '/productos/:id',
+  autenticador,
+  esAdmin,
+  deleteProduct
+);
 
+// Reactivar producto dado de baja.
+router.patch(
+  '/productos/:id/reactivar',
+  autenticador,
+  esAdmin,
+  reactivateProduct
+);
+
+// Marcar o desmarcar como destacado.
 router.patch(
   '/productos/:id/destacado',
   autenticador,
   esAdmin,
-  body('destacado').isBoolean().withMessage('El campo destacado debe ser booleano.'),
+  body('destacado')
+    .isBoolean()
+    .withMessage('El campo destacado debe ser booleano.'),
   validateRequest,
   toggleProductFeatured
 );
 
+// Carrito.
 router.get('/carrito', autenticador, getCart);
 
 router.post(
@@ -174,21 +214,53 @@ router.patch(
   updateCartItem
 );
 
-router.delete('/carrito/items/:productoId', autenticador, removeCartItem);
+router.delete(
+  '/carrito/items/:productoId',
+  autenticador,
+  removeCartItem
+);
+
 router.delete('/carrito', autenticador, clearCart);
 
+// Órdenes.
 router.post('/ordenes', autenticador, createOrder);
 router.get('/ordenes/mias', autenticador, getMyOrders);
 router.get('/ordenes', autenticador, esAdmin, getAllOrders);
 router.post('/ordenes/webhook', processOrderWebhook);
 
-router.post('/usuarios/registro', registerValidation, validateRequest, registerUser);
-router.post('/usuarios/verificar', verifyValidation, validateRequest, verifyUser);
-router.post('/usuarios/reenviar-codigo', resendCodeValidation, validateRequest, resendVerificationCode);
-router.post('/usuarios/login', loginValidation, validateRequest, loginUser);
+// Usuarios.
+router.post(
+  '/usuarios/registro',
+  registerValidation,
+  validateRequest,
+  registerUser
+);
+
+router.post(
+  '/usuarios/verificar',
+  verifyValidation,
+  validateRequest,
+  verifyUser
+);
+
+router.post(
+  '/usuarios/reenviar-codigo',
+  resendCodeValidation,
+  validateRequest,
+  resendVerificationCode
+);
+
+router.post(
+  '/usuarios/login',
+  loginValidation,
+  validateRequest,
+  loginUser
+);
+
 router.post('/usuarios/logout', logoutUser);
 router.get('/usuarios/perfil', autenticador, getProfile);
 
+// Canchas y reservas.
 router.use('/canchas', fieldRoutes);
 router.use('/reservas', bookingRoutes);
 
