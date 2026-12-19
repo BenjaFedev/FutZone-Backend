@@ -9,7 +9,10 @@ import {
   resendVerificationCode,
   loginUser,
   logoutUser,
-  getProfile
+  getProfile,
+  solicitarRecuperacionPassword,
+  restablecerPassword,
+  actualizarMiCuenta
 } from '../controllers/userController.js';
 
 import {
@@ -113,6 +116,57 @@ const loginValidation = [
     .withMessage('Ingresá tu contraseña.')
 ];
 
+const recuperarPasswordValidation = [
+  body('email')
+    .trim()
+    .isEmail()
+    .withMessage('Ingresá un email válido.')
+    .normalizeEmail()
+];
+
+const restablecerPasswordValidation = [
+  body('token')
+    .notEmpty()
+    .withMessage('El token es obligatorio.'),
+
+  body('email')
+    .trim()
+    .isEmail()
+    .withMessage('Ingresá un email válido.')
+    .normalizeEmail(),
+
+  body('password')
+    .matches(/^.{8,40}$/)
+    .withMessage('La contraseña debe tener entre 8 y 40 caracteres.')
+];
+
+const actualizarCuentaValidation = [
+  body('nombre')
+    .trim()
+    .isLength({ min: 2, max: 50 })
+    .withMessage('El nombre debe tener entre 2 y 50 caracteres.'),
+
+  body('apellido')
+    .trim()
+    .isLength({ min: 2, max: 50 })
+    .withMessage('El apellido debe tener entre 2 y 50 caracteres.'),
+
+  body('email')
+    .trim()
+    .isEmail()
+    .withMessage('Ingresá un email válido.')
+    .normalizeEmail(),
+
+  body('passwordActual')
+    .optional()
+    .isString(),
+
+  body('passwordNueva')
+    .optional()
+    .matches(/^.{8,40}$/)
+    .withMessage('La contraseña debe tener entre 8 y 40 caracteres.')
+];
+
 const cartItemValidation = [
   body('productoId')
     .isMongoId()
@@ -131,10 +185,8 @@ const cartQuantityValidation = [
     .toInt()
 ];
 
-// Productos públicos: solamente activos.
 router.get('/productos', getProducts);
 
-// Listado administrativo: activos e inactivos.
 router.get(
   '/productos/admin',
   autenticador,
@@ -142,10 +194,8 @@ router.get(
   getAllProductsAdmin
 );
 
-// Detalle público: solamente activos.
 router.get('/productos/:id', getProductById);
 
-// Crear producto.
 router.post(
   '/productos',
   autenticador,
@@ -156,7 +206,6 @@ router.post(
   createProduct
 );
 
-// Actualizar producto.
 router.put(
   '/productos/:id',
   autenticador,
@@ -167,7 +216,6 @@ router.put(
   updateProduct
 );
 
-// Baja lógica.
 router.delete(
   '/productos/:id',
   autenticador,
@@ -175,7 +223,6 @@ router.delete(
   deleteProduct
 );
 
-// Reactivar producto dado de baja.
 router.patch(
   '/productos/:id/reactivar',
   autenticador,
@@ -183,7 +230,6 @@ router.patch(
   reactivateProduct
 );
 
-// Marcar o desmarcar como destacado.
 router.patch(
   '/productos/:id/destacado',
   autenticador,
@@ -195,7 +241,6 @@ router.patch(
   toggleProductFeatured
 );
 
-// Carrito.
 router.get('/carrito', autenticador, getCart);
 
 router.post(
@@ -222,13 +267,11 @@ router.delete(
 
 router.delete('/carrito', autenticador, clearCart);
 
-// Órdenes.
 router.post('/ordenes', autenticador, createOrder);
 router.get('/ordenes/mias', autenticador, getMyOrders);
 router.get('/ordenes', autenticador, esAdmin, getAllOrders);
 router.post('/ordenes/webhook', processOrderWebhook);
 
-// Usuarios.
 router.post(
   '/usuarios/registro',
   registerValidation,
@@ -257,10 +300,31 @@ router.post(
   loginUser
 );
 
+router.post(
+  '/usuarios/recuperar-password',
+  recuperarPasswordValidation,
+  validateRequest,
+  solicitarRecuperacionPassword
+);
+
+router.post(
+  '/usuarios/restablecer-password',
+  restablecerPasswordValidation,
+  validateRequest,
+  restablecerPassword
+);
+
+router.patch(
+  '/usuarios/mi-cuenta',
+  autenticador,
+  actualizarCuentaValidation,
+  validateRequest,
+  actualizarMiCuenta
+);
+
 router.post('/usuarios/logout', logoutUser);
 router.get('/usuarios/perfil', autenticador, getProfile);
 
-// Canchas y reservas.
 router.use('/canchas', fieldRoutes);
 router.use('/reservas', bookingRoutes);
 
