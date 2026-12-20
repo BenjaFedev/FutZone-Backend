@@ -1,5 +1,5 @@
 
-import { randomInt } from 'node:crypto';
+import { randomInt, randomBytes, createHash } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
@@ -244,4 +244,198 @@ export const getProfile = (req, res) => {
   return res.status(200).json({
     usuario: req.user.toJSON()
   });
+};
+
+export const solicitarRecuperacionPassword = async (req, res, next) => {
+  try {
+    const email = req.body.email?.toLowerCase().trim();
+
+    if (!email) {
+      return res.status(400).json({
+        mensaje: 'Ingresá un email válido.'
+      });
+    }
+
+    const respuestaGenerica = {
+      mensaje:
+        'Si existe una cuenta asociada a ese correo, recibirás instrucciones para recuperar tu contraseña.'
+    };
+
+    const usuario = await User.findOne({
+      email,
+      isVerified: true,
+      activo: true
+    });
+
+    if (!usuario) {
+      return res.status(200).json(respuestaGenerica);
+    }
+
+    const transporter = createTransporter();
+
+    if (!transporter) {
+      return res.status(500).json({
+        mensaje: 'El servicio de correo no está configurado.'
+      });
+    }
+
+    const token = randomBytes(32).toString('hex');
+
+    const tokenHash = createHash('sha256')
+      .update(token)
+      .digest('hex');
+
+    usuario.passwordResetToken = tokenHash;
+    usuario.passwordResetExpires = new Date(Date.now() + 15 * 60 * 1000);
+
+    await usuario.save();
+
+    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+
+    const enlace =
+      `${frontendUrl}/recuperar-password?token=${token}&email=${encodeURIComponent(email)}`;
+
+    await transporter.sendMail({
+      from: process.env.MAIL_FROM,
+      to: email,
+      subject: 'Recuperá tu contraseña de FutZone',
+      text: `Para recuperar tu contraseña ingresá al siguiente enlace: ${enlace}. Este enlace vence en 15 minutos.`,
+      html: `
+        <h2>Recuperación de contraseña - FutZone</h2>
+        <p>Recibimos una solicitud para recuperar tu contraseña.</p>
+        <p>Ingresá al siguiente enlace para crear una nueva:</p>
+        <a href="${enlace}">Restablecer contraseña</a>
+        <p>Este enlace vence en 15 minutos.</p>
+        <p>Si no solicitaste este cambio, ignorá este correo.</p>
+      `
+    });
+
+    return res.status(200).json(respuestaGenerica);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const restablecerPassword = async (req, res, next) => {
+  try {
+    const { token, email, password } = req.body;
+
+    if (!token || !email || !password) {
+      return res.status(400).json({
+        mensaje: 'Todos los campos son obligatorios.'
+      });
+    }
+
+    if (password.length < 8 || password.length > 40) {
+      return res.status(400).json({
+        mensaje: 'La contraseña debe tener entre 8 y 40 caracteres.'
+      });
+    }
+
+    const tokenHash = createHash('sha256')
+      .update(token)
+      .digest('hex');
+
+    const usuario = await User.findOne({
+      email: email.toLowerCase().trim(),
+      passwordResetToken: tokenHash,
+      passwordResetExpires: {
+        $gt: new Date()
+      },
+      isVerified: true,
+      activo: true
+    }).select('+passwordResetToken +passwordResetExpires');
+
+    if (!usuario) {
+      return res.status(400).json({
+        mensaje: 'El enlace es inválido o venció. Solicitá uno nuevo.'
+      });
+    }
+
+    usuario.password = password;
+    usuario.passwordResetToken = undefined;
+    usuario.passwordResetExpires = undefined;
+
+    await usuario.save();
+
+    return res.status(200).json({
+      mensaje: 'Contraseña restablecida correctamente. Ya podés iniciar sesión.'
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const actualizarMiCuenta = async (req, res, next) => {
+  try {
+    const {
+      nombre,
+      apellido,
+      email,
+      passwordActual,
+      passwordNueva
+    } = req.body;
+
+    if (!nombre || !apellido || !email) {
+      return res.status(400).json({
+        mensaje: 'Nombre, apellido y email son obligatorios.'
+      });
+    }
+
+    const usuario = await User.findById(req.user._id).select('+password');
+
+    if (!usuario || !usuario.activo) {
+      return res.status(404).json({
+        mensaje: 'No se encontró el usuario.'
+      });
+    }
+
+    const emailNormalizado = email.toLowerCase().trim();
+
+    if (emailNormalizado !== usuario.email) {
+      return res.status(400).json({
+        mensaje:
+          'El cambio de email todavía no está disponible. Estamos trabajando en su verificación.'
+      });
+    }
+
+    usuario.nombre = nombre.trim();
+    usuario.apellido = apellido.trim();
+
+    if (passwordNueva) {
+      if (!passwordActual) {
+        return res.status(400).json({
+          mensaje: 'Ingresá tu contraseña actual.'
+        });
+      }
+
+      const passwordValida = await bcrypt.compare(
+        passwordActual,
+        usuario.password
+      );
+
+      if (!passwordValida) {
+        return res.status(400).json({
+          mensaje: 'La contraseña actual es incorrecta.'
+        });
+      }
+
+      if (passwordNueva.length < 8 || passwordNueva.length > 40) {
+        return res.status(400).json({
+          mensaje: 'La nueva contraseña debe tener entre 8 y 40 caracteres.'
+        });
+      }
+
+      usuario.password = passwordNueva;
+    }
+
+    await usuario.save();
+
+    return res.status(200).json({
+      mensaje: 'Los datos de tu cuenta se actualizaron correctamente.',
+      usuario: usuario.toJSON()
+    });
+  } catch (error) {
+    next(error);
+  }
 };

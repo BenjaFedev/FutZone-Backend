@@ -62,6 +62,14 @@ const userSchema = new mongoose.Schema({
   verificationExpires: {
     type: Date,
     select: false
+  },
+  passwordResetToken: {
+    type: String,
+    select: false
+  },
+  passwordResetExpires: {
+    type: Date,
+    select: false
   }
 }, {
   timestamps: true,
@@ -70,6 +78,8 @@ const userSchema = new mongoose.Schema({
       delete ret.password;
       delete ret.verificationCode;
       delete ret.verificationExpires;
+      delete ret.passwordResetToken;
+      delete ret.passwordResetExpires;
       delete ret.__v;
       return ret;
     }

@@ -7,6 +7,10 @@ const orderSchema = new mongoose.Schema({
     ref: 'User',
     required: true
   },
+  checkoutRequestId: {
+    type: String,
+    default: null
+  },
   items: [{
     producto: {
       type: mongoose.Schema.Types.ObjectId,
@@ -53,9 +57,59 @@ const orderSchema = new mongoose.Schema({
   stockDescontado: {
     type: Boolean,
     default: false
-  }
+  },
+  incidentesPago: [{
+    tipo: {
+      type: String,
+      required: true
+    },
+    paymentId: {
+      type: String,
+      default: null
+    },
+    collectorId: {
+      type: String,
+      default: null
+    },
+    monto: {
+      type: Number,
+      default: null
+    },
+    moneda: {
+      type: String,
+      default: null
+    },
+    detalle: {
+      type: String,
+      default: ''
+    },
+    fecha: {
+      type: Date,
+      default: Date.now
+    }
+  }]
 }, {
   timestamps: true
 });
+
+orderSchema.index(
+  { usuario: 1, checkoutRequestId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      checkoutRequestId: { $type: 'string' }
+    }
+  }
+);
+
+orderSchema.index(
+  { paymentId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      paymentId: { $type: 'string' }
+    }
+  }
+);
 
 export default mongoose.model('Order', orderSchema);
