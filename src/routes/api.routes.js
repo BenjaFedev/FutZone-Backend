@@ -37,6 +37,7 @@ import { uploadImage } from '../config/multer.js';
 import { reglasProducto } from '../middlewares/productValidation.js';
 import fieldRoutes from './field.routes.js';
 import bookingRoutes from './booking.routes.js';
+import adminRoutes from './admin.routes.js';
 
 const router = Router();
 
@@ -191,5 +192,6 @@ router.get('/usuarios/perfil', autenticador, getProfile);
 
 router.use('/canchas', fieldRoutes);
 router.use('/reservas', bookingRoutes);
+router.use('/admin', adminRoutes);
 
 export default router;
