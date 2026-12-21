@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
 import { createTransporter } from '../config/mailer.js';
+import { REGEX_PASSWORD, MENSAJE_PASSWORD } from '../utils/validaciones.js';
 
 export const registerUser = async (req, res, next) => {
   try {
@@ -326,9 +327,9 @@ export const restablecerPassword = async (req, res, next) => {
       });
     }
 
-    if (password.length < 8 || password.length > 40) {
+    if (!REGEX_PASSWORD.test(password)) {
       return res.status(400).json({
-        mensaje: 'La contraseña debe tener entre 8 y 40 caracteres.'
+        mensaje: MENSAJE_PASSWORD
       });
     }
 
@@ -420,9 +421,9 @@ export const actualizarMiCuenta = async (req, res, next) => {
         });
       }
 
-      if (passwordNueva.length < 8 || passwordNueva.length > 40) {
+      if (!REGEX_PASSWORD.test(passwordNueva)) {
         return res.status(400).json({
-          mensaje: 'La nueva contraseña debe tener entre 8 y 40 caracteres.'
+          mensaje: MENSAJE_PASSWORD
         });
       }
 

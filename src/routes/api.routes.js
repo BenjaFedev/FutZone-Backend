@@ -47,6 +47,7 @@ import { autenticador } from '../middlewares/authMiddleware.js';
 import { esAdmin } from '../middlewares/adminMiddleware.js';
 import { uploadImage } from '../config/multer.js';
 import { reglasProducto } from '../middlewares/productValidation.js';
+import { REGEX_PASSWORD, MENSAJE_PASSWORD } from '../utils/validaciones.js';
 
 import fieldRoutes from './field.routes.js';
 import bookingRoutes from './booking.routes.js';
@@ -82,8 +83,8 @@ const registerValidation = [
     .withMessage('El teléfono debe tener exactamente 13 dígitos.'),
 
   body('password')
-    .matches(/^.{8,40}$/)
-    .withMessage('La contraseña debe tener entre 8 y 40 caracteres.')
+    .matches(REGEX_PASSWORD)
+    .withMessage(MENSAJE_PASSWORD)
 ];
 
 const verifyValidation = [
@@ -138,8 +139,8 @@ const restablecerPasswordValidation = [
     .normalizeEmail(),
 
   body('password')
-    .matches(/^.{8,40}$/)
-    .withMessage('La contraseña debe tener entre 8 y 40 caracteres.')
+    .matches(REGEX_PASSWORD)
+    .withMessage(MENSAJE_PASSWORD)
 ];
 
 const actualizarCuentaValidation = [
@@ -165,8 +166,8 @@ const actualizarCuentaValidation = [
 
   body('passwordNueva')
     .optional()
-    .matches(/^.{8,40}$/)
-    .withMessage('La contraseña debe tener entre 8 y 40 caracteres.')
+    .matches(REGEX_PASSWORD)
+    .withMessage(MENSAJE_PASSWORD)
 ];
 
 const cartItemValidation = [
@@ -177,14 +178,26 @@ const cartItemValidation = [
   body('cantidad')
     .isInt({ min: 1 })
     .withMessage('La cantidad debe ser un número entero mayor a cero.')
-    .toInt()
+    .toInt(),
+
+  body('talle')
+    .optional({ values: 'null' })
+    .isString()
+    .withMessage('El talle no es válido.')
+    .trim()
 ];
 
 const cartQuantityValidation = [
   body('cantidad')
     .isInt({ min: 1 })
     .withMessage('La cantidad debe ser un número entero mayor a cero.')
-    .toInt()
+    .toInt(),
+
+  body('talle')
+    .optional({ values: 'null' })
+    .isString()
+    .withMessage('El talle no es válido.')
+    .trim()
 ];
 
 router.get('/productos', getProducts);
