@@ -1,6 +1,19 @@
 
 import cloudinary from '../config/cloudinary.js';
 import Product from '../models/Product.js';
+import { usaTalles } from '../utils/validaciones.js';
+
+const prepararDatos = (body) => {
+  const datos = { ...body };
+
+  if (usaTalles(datos.categoria)) {
+    delete datos.stock;
+  } else {
+    delete datos.stockTalles;
+  }
+
+  return datos;
+};
 
 const subirImagen = (archivo) => {
   return new Promise((resolve, reject) => {
@@ -104,7 +117,7 @@ export const createProduct = async (req, res, next) => {
   let imagenSubida;
 
   try {
-    const datos = { ...req.body };
+    const datos = prepararDatos(req.body);
 
     if (req.file) {
       imagenSubida = await subirImagen(req.file);
@@ -144,7 +157,7 @@ export const updateProduct = async (req, res, next) => {
     }
 
     const imagenAnteriorId = producto.imagenId;
-    const datos = { ...req.body };
+    const datos = prepararDatos(req.body);
 
     if (req.file) {
       imagenSubida = await subirImagen(req.file);

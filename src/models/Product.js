@@ -1,5 +1,6 @@
 
 import mongoose from 'mongoose';
+import { CATEGORIAS, TALLES, usaTalles } from '../utils/validaciones.js';
 
 const productSchema = new mongoose.Schema({
   nombre: {
@@ -35,7 +36,19 @@ const productSchema = new mongoose.Schema({
   categoria: {
     type: String,
     required: true,
-    enum: ['indumentaria', 'pelotas', 'bebidas', 'accesorios']
+    enum: CATEGORIAS
+  },
+  stockTalles: {
+    type: Map,
+    of: {
+      type: Number,
+      min: 0,
+      validate: {
+        validator: Number.isInteger,
+        message: 'El stock de cada talle debe ser un número entero'
+      }
+    },
+    default: undefined
   },
   imagen: {
     type: String,
@@ -55,6 +68,22 @@ const productSchema = new mongoose.Schema({
   }
 }, {
   timestamps: true
+});
+
+productSchema.pre('validate', function () {
+  if (!usaTalles(this.categoria)) {
+    this.stockTalles = undefined;
+    return;
+  }
+
+  const stockTalles = {};
+
+  TALLES[this.categoria].forEach((talle) => {
+    stockTalles[talle] = Number(this.stockTalles?.get(talle) ?? 0);
+  });
+
+  this.stockTalles = stockTalles;
+  this.stock = Object.values(stockTalles).reduce((total, cantidad) => total + cantidad, 0);
 });
 
 export default mongoose.model('Product', productSchema);
