@@ -196,15 +196,22 @@ const procesarPagoAprobado = async (pago, orden) => {
       }
 
       for (const item of ordenActual.items) {
+        const filtro = {
+          _id: item.producto,
+          activo: true,
+          stock: { $gte: item.cantidad }
+        };
+
+        const descuento = { stock: -item.cantidad };
+
+        if (item.talle) {
+          filtro[`stockTalles.${item.talle}`] = { $gte: item.cantidad };
+          descuento[`stockTalles.${item.talle}`] = -item.cantidad;
+        }
+
         const resultado = await Product.updateOne(
-          {
-            _id: item.producto,
-            activo: true,
-            stock: { $gte: item.cantidad }
-          },
-          {
-            $inc: { stock: -item.cantidad }
-          },
+          filtro,
+          { $inc: descuento },
           { session }
         );
 

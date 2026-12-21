@@ -2,6 +2,21 @@
 import mongoose from 'mongoose';
 import Cart from '../models/Cart.js';
 import Product from '../models/Product.js';
+import { TALLES, usaTalles, stockDelTalle } from '../utils/validaciones.js';
+
+const mismoItem = (item, productoId, talle) => {
+  return item.producto.toString() === productoId && (item.talle || null) === (talle || null);
+};
+
+const validarTalle = (producto, talle) => {
+  if (!usaTalles(producto.categoria)) return null;
+
+  if (!talle) return 'Elegí un talle.';
+
+  if (!TALLES[producto.categoria].includes(talle)) return 'El talle elegido no es válido.';
+
+  return null;
+};
 
 const obtenerCarrito = async (usuarioId) => {
   let carrito = await Cart.findOne({ usuario: usuarioId });
@@ -13,7 +28,7 @@ const obtenerCarrito = async (usuarioId) => {
     });
   }
 
-  await carrito.populate('items.producto', 'nombre precio stock imagen categoria');
+  await carrito.populate('items.producto', 'nombre precio stock stockTalles imagen categoria');
 
   const total = carrito.items.reduce((acumulado, item) => {
     if (!item.producto) return acumulado;
@@ -36,6 +51,7 @@ export const getCart = async (req, res, next) => {
 export const addCartItem = async (req, res, next) => {
   try {
     const { productoId, cantidad } = req.body;
+    const talle = req.body.talle || null;
 
     if (!mongoose.isValidObjectId(productoId)) {
       return res.status(400).json({
@@ -60,20 +76,34 @@ export const addCartItem = async (req, res, next) => {
       });
     }
 
+    const errorTalle = validarTalle(producto, talle);
+
+    if (errorTalle) {
+      return res.status(400).json({
+        mensaje: errorTalle
+      });
+    }
+
+    const talleFinal = usaTalles(producto.categoria) ? talle : null;
+
     const carrito = await Cart.findOne({ usuario: req.user._id }) ||
       await Cart.create({ usuario: req.user._id, items: [] });
 
     const itemExistente = carrito.items.find(
-      (item) => item.producto.toString() === productoId
+      (item) => mismoItem(item, productoId, talleFinal)
     );
 
     const cantidadFinal = itemExistente
       ? itemExistente.cantidad + cantidad
       : cantidad;
 
-    if (cantidadFinal > producto.stock) {
+    const stockDisponible = stockDelTalle(producto, talleFinal);
+
+    if (cantidadFinal > stockDisponible) {
       return res.status(400).json({
-        mensaje: 'Stock insuficiente.'
+        mensaje: talleFinal
+          ? `Stock insuficiente en talle ${talleFinal} (quedan ${stockDisponible}).`
+          : 'Stock insuficiente.'
       });
     }
 
@@ -82,7 +112,8 @@ export const addCartItem = async (req, res, next) => {
     } else {
       carrito.items.push({
         producto: productoId,
-        cantidad
+        cantidad,
+        talle: talleFinal
       });
     }
 
@@ -103,6 +134,7 @@ export const updateCartItem = async (req, res, next) => {
   try {
     const { productoId } = req.params;
     const { cantidad } = req.body;
+    const talle = req.body.talle || null;
 
     if (!mongoose.isValidObjectId(productoId)) {
       return res.status(400).json({
@@ -127,9 +159,13 @@ export const updateCartItem = async (req, res, next) => {
       });
     }
 
-    if (cantidad > producto.stock) {
+    const stockDisponible = stockDelTalle(producto, talle);
+
+    if (cantidad > stockDisponible) {
       return res.status(400).json({
-        mensaje: 'Stock insuficiente.'
+        mensaje: talle
+          ? `Stock insuficiente en talle ${talle} (quedan ${stockDisponible}).`
+          : 'Stock insuficiente.'
       });
     }
 
@@ -142,7 +178,7 @@ export const updateCartItem = async (req, res, next) => {
     }
 
     const item = carrito.items.find(
-      (elemento) => elemento.producto.toString() === productoId
+      (elemento) => mismoItem(elemento, productoId, talle)
     );
 
     if (!item) {
@@ -168,6 +204,7 @@ export const updateCartItem = async (req, res, next) => {
 export const removeCartItem = async (req, res, next) => {
   try {
     const { productoId } = req.params;
+    const talle = req.query.talle || null;
 
     if (!mongoose.isValidObjectId(productoId)) {
       return res.status(400).json({
@@ -186,7 +223,7 @@ export const removeCartItem = async (req, res, next) => {
     const cantidadAnterior = carrito.items.length;
 
     carrito.items = carrito.items.filter(
-      (item) => item.producto.toString() !== productoId
+      (item) => !mismoItem(item, productoId, talle)
     );
 
     if (carrito.items.length === cantidadAnterior) {
