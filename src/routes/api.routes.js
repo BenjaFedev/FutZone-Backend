@@ -2,6 +2,7 @@
 import { Router } from 'express';
 import { body } from 'express-validator';
 import { health } from '../controllers/healthController.js';
+import chatbotRoutes from './chatbot.routes.js';
 
 import {
   registerUser,
@@ -52,7 +53,7 @@ import bookingRoutes from './booking.routes.js';
 import adminRoutes from './admin.routes.js';
 
 const router = Router();
-
+router.use('/chatbot', chatbotRoutes);
 router.get('/health', health);
 
 const registerValidation = [
