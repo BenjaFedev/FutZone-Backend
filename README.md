@@ -1,154 +1,263 @@
-# FutZone Backend
+# ⚽ FutZone Backend
 
-API REST del proyecto **FutZone**, una plataforma para la gestión de alquiler de canchas de fútbol y venta de productos deportivos.
+<p align="center">
+  <strong>API REST para FutZone</strong><br>
+  Plataforma de alquiler de canchas de fútbol y comercialización de productos deportivos.
+</p>
 
-El backend administra usuarios, autenticación, productos, carrito de compras, órdenes y pagos mediante Mercado Pago. También incorpora el acceso público al listado de canchas.
+<p align="center">
+  <img src="https://img.shields.io/badge/Node.js-22+-339933?logo=node.js&logoColor=white" />
+  <img src="https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white" />
+  <img src="https://img.shields.io/badge/MongoDB-Database-47A248?logo=mongodb&logoColor=white" />
+  <img src="https://img.shields.io/badge/Mongoose-ODM-880000" />
+  <img src="https://img.shields.io/badge/JavaScript-ESM-F7DF1E?logo=javascript&logoColor=black" />
+  <img src="https://img.shields.io/badge/pnpm-Package_Manager-F69220?logo=pnpm&logoColor=white" />
+</p>
 
-## Tecnologías
+---
 
-- Node.js
-- Express 5
-- MongoDB Atlas
-- Mongoose
-- JWT y cookies HTTP
-- bcryptjs
-- express-validator
-- Cloudinary
-- Multer
-- Nodemailer
-- Mailtrap
-- Mercado Pago SDK
-- Helmet
-- Morgan
-- CORS
-- pnpm
+## 📌 Descripción
 
-## Requisitos
+FutZone es una plataforma web orientada al ámbito deportivo que permite a los usuarios descubrir y alquilar canchas de fútbol, comprar productos e insumos deportivos y gestionar sus operaciones desde un mismo lugar.
+
+Este repositorio contiene el backend de FutZone, desarrollado como una API REST que centraliza la lógica de negocio, el acceso a la base de datos, la autenticación, las reservas, las compras y las integraciones externas.
+
+## ✨ Funcionalidades
+
+- 🔐 Registro, autenticación y gestión de usuarios.
+- 🔑 Autenticación mediante JSON Web Tokens (JWT).
+- 🔒 Encriptación de contraseñas con bcryptjs.
+- 👑 Gestión y validación de permisos administrativos.
+- 🏟️ Administración y consulta de canchas de fútbol.
+- 📅 Gestión de reservas y validaciones de fechas.
+- 🛒 Gestión del carrito de compras.
+- 📦 Administración de productos y pedidos.
+- 💳 Integración con Mercado Pago para procesar pagos.
+- 🔔 Recepción y procesamiento de notificaciones de pago mediante webhooks.
+- ☁️ Almacenamiento y gestión de imágenes con Cloudinary.
+- 📧 Envío de correos electrónicos mediante Nodemailer.
+- 🤖 Integración de FutZoneBot con Groq.
+- 🛡️ Validación de datos y manejo centralizado de errores.
+- 🩺 Endpoint de health check para verificar el estado de la API.
+
+## 🛠️ Tecnologías
+
+| Tecnología | Uso |
+|---|---|
+| Node.js | Entorno de ejecución |
+| Express 5 | Framework para la API REST |
+| MongoDB | Base de datos NoSQL |
+| Mongoose | Modelado y gestión de datos |
+| JWT | Autenticación |
+| bcryptjs | Hash de contraseñas |
+| express-validator | Validación de datos |
+| Helmet | Protección mediante encabezados HTTP |
+| CORS | Control de acceso entre orígenes |
+| Cookie Parser | Lectura de cookies |
+| Morgan | Registro de solicitudes HTTP |
+| Multer | Manejo de archivos |
+| Cloudinary | Gestión de imágenes |
+| Mercado Pago | Procesamiento de pagos |
+| Nodemailer | Envío de correos electrónicos |
+| pnpm | Gestor de paquetes |
+
+## 📂 Estructura del proyecto
+
+```text
+FutZone-Backend/
+├── scripts/
+│   └── seedAdmin.js
+├── src/
+│   ├── config/
+│   │   ├── cloudinary.js
+│   │   ├── cors.js
+│   │   ├── db.js
+│   │   ├── mailer.js
+│   │   ├── mercadoPago.js
+│   │   └── multer.js
+│   ├── controllers/
+│   │   ├── adminController.js
+│   │   ├── bookingController.js
+│   │   ├── cartController.js
+│   │   ├── chatbotController.js
+│   │   ├── fieldController.js
+│   │   ├── healthController.js
+│   │   ├── orderController.js
+│   │   ├── orderWebhookController.js
+│   │   ├── productController.js
+│   │   └── userController.js
+│   ├── middlewares/
+│   │   ├── adminMiddleware.js
+│   │   ├── authMiddleware.js
+│   │   ├── errorHandler.js
+│   │   ├── handleMulterError.js
+│   │   ├── notFound.js
+│   │   ├── productValidation.js
+│   │   ├── validateAdmin.js
+│   │   ├── validateBooking.js
+│   │   ├── validateField.js
+│   │   └── validateRequest.js
+│   ├── models/
+│   │   ├── Booking.js
+│   │   ├── Cart.js
+│   │   ├── Field.js
+│   │   ├── Order.js
+│   │   ├── Product.js
+│   │   └── User.js
+│   ├── routes/
+│   │   ├── admin.routes.js
+│   │   ├── api.routes.js
+│   │   ├── booking.routes.js
+│   │   ├── chatbot.routes.js
+│   │   ├── field.routes.js
+│   │   └── server.js
+│   ├── utils/
+│   │   ├── cloudinaryImage.js
+│   │   ├── fechas.js
+│   │   └── httpError.js
+│   └── server.js
+├── index.js
+├── package.json
+├── pnpm-lock.yaml
+└── .env
+```
+
+## ⚙️ Instalación
+
+### Requisitos previos
 
 - Node.js 22 o superior.
-- pnpm.
-- MongoDB Atlas o una instancia de MongoDB.
-- Cuentas de Cloudinary, Mailtrap y Mercado Pago para utilizar los servicios correspondientes.
+- pnpm 10.12.1.
+- Una instancia de MongoDB.
+- Credenciales de los servicios externos utilizados.
 
-## Instalación
-
-Clonar el repositorio:
+### 1. Clonar el repositorio
 
 ```bash
 git clone https://github.com/BenjaFedev/FutZone-Backend.git
 cd FutZone-Backend
 ```
 
-Instalar dependencias:
+### 2. Instalar dependencias
 
 ```bash
 pnpm install
 ```
 
-Crear un archivo `.env` en la raíz del proyecto tomando como referencia `.env.example`.
+### 3. Configurar variables de entorno
 
-Completar las variables de entorno necesarias.
+Crear un archivo `.env` en la raíz del proyecto.
 
-Iniciar el servidor en desarrollo:
+```env
+PORT=3000
+MONGODB_URI=
+
+JWT_SECRET=
+
+FRONTEND_URL=
+
+CLOUDINARY_CLOUD_NAME=
+CLOUDINARY_API_KEY=
+CLOUDINARY_API_SECRET=
+
+MP_ACCESS_TOKEN=
+MP_WEBHOOK_SECRET=
+
+EMAIL_USER=
+EMAIL_PASS=
+
+GROQ_API_KEY=
+```
+
+Completar las variables con las credenciales correspondientes a cada servicio.
+
+**Importante:** Los nombres de las variables deben coincidir con los utilizados en los archivos de configuración del proyecto. No subir el archivo `.env` a GitHub ni compartir credenciales privadas.
+
+### 4. Ejecutar en desarrollo
 
 ```bash
 pnpm dev
 ```
 
-El servidor estará disponible en:
+El servidor se ejecuta con Node.js en modo watch, permitiendo reinicios automáticos ante cambios en el código.
 
-```text
-http://localhost:3000
+### 5. Ejecutar en producción
+
+```bash
+pnpm start
 ```
 
-## Variables de entorno
-
-| Variable | Descripción |
-|---|---|
-| PORT | Puerto del servidor |
-| NODE_ENV | Entorno de ejecución |
-| MONGO_URI | Conexión a MongoDB |
-| JWT_SECRET | Secreto para firmar tokens |
-| JWT_EXPIRES_IN | Duración del token |
-| COOKIE_NAME | Nombre de la cookie de autenticación |
-| FRONTEND_URL | URL del frontend |
-| CORS_ORIGINS | Orígenes permitidos por CORS |
-| COOKIE_SECURE | Habilita cookies Secure |
-| COOKIE_SAME_SITE | Política SameSite de la cookie |
-| DNS_SERVERS | Servidores DNS alternativos |
-| ADMIN_NOMBRE | Nombre del administrador |
-| ADMIN_APELLIDO | Apellido del administrador |
-| ADMIN_EMAIL | Email del administrador |
-| ADMIN_TELEFONO | Teléfono del administrador |
-| ADMIN_PASSWORD | Contraseña del administrador |
-| CLOUDINARY_CLOUD_NAME | Nombre de cuenta Cloudinary |
-| CLOUDINARY_API_KEY | API Key de Cloudinary |
-| CLOUDINARY_API_SECRET | API Secret de Cloudinary |
-| MAIL_HOST | Servidor SMTP |
-| MAIL_PORT | Puerto SMTP |
-| MAIL_USER | Usuario SMTP |
-| MAIL_PASS | Contraseña SMTP |
-| MAIL_FROM | Remitente de los correos |
-| MP_ACCESS_TOKEN | Access Token de Mercado Pago |
-| MP_WEBHOOK_SECRET | Secreto para validar webhooks |
-| MP_SUCCESS_URL | URL de retorno de pago aprobado |
-| MP_PENDING_URL | URL de retorno de pago pendiente |
-| MP_FAILURE_URL | URL de retorno de pago rechazado |
-
-## Scripts disponibles
+## 📜 Scripts disponibles
 
 | Comando | Descripción |
 |---|---|
-| `pnpm dev` | Inicia el servidor en desarrollo con recarga automática |
+| `pnpm dev` | Inicia el servidor en modo desarrollo |
 | `pnpm start` | Inicia el servidor |
 | `pnpm check` | Verifica la sintaxis de los archivos JavaScript |
-| `pnpm seed:admin` | Crea o actualiza el administrador desde las variables de entorno |
+| `pnpm seed:admin` | Ejecuta el script de inicialización del administrador |
 
-## Endpoints
+## 🔌 API
 
-Todas las rutas de la API utilizan el prefijo `/api`.
+Las rutas de la API se centralizan en `src/routes/api.routes.js` y se montan bajo el prefijo `/api`.
 
-### Estado del servidor
+| Módulo | Descripción |
+|---|---|
+| Usuarios | Registro, autenticación y gestión de cuentas |
+| Administración | Operaciones y permisos administrativos |
+| Productos | Consulta y gestión del catálogo |
+| Canchas | Consulta y gestión de espacios deportivos |
+| Reservas | Gestión de reservas de canchas |
+| Carrito | Administración del carrito de compras |
+| Pedidos | Gestión de órdenes y compras |
+| Webhooks | Procesamiento de notificaciones de Mercado Pago |
+| Chatbot | Asistente virtual FutZoneBot |
+| Health | Verificación del estado de la API |
 
-| Método | Ruta | Protección | Códigos |
-|---|---|---|---|
-| GET | `/api/health` | Pública | 200 |
+### Health Check
 
-### Usuarios y autenticación
+Permite verificar que la API se encuentra funcionando y consultar el estado de la conexión a la base de datos.
 
-| Método | Ruta | Protección | Body | Códigos |
-|---|---|---|---|---|
-| POST | `/api/usuarios/registro` | Pública | nombre, apellido, email, telefono, password | 201, 400, 409 |
-| POST | `/api/usuarios/verificar` | Pública | email, codigo | 200, 400 |
-| POST | `/api/usuarios/reenviar-codigo` | Pública | email | 200, 400 |
-| POST | `/api/usuarios/login` | Pública | email, password | 200, 400, 401, 403 |
-| POST | `/api/usuarios/logout` | Pública | Sin body | 200 |
-| GET | `/api/usuarios/perfil` | Autenticado | Sin body | 200, 401, 403 |
+```http
+GET /api/health
+```
 
-### Productos
+## 💳 Integraciones externas
 
-| Método | Ruta | Protección | Body | Códigos |
-|---|---|---|---|---|
-| GET | `/api/productos` | Pública | Query opcional | 200 |
-| GET | `/api/productos/:id` | Pública | Sin body | 200, 400, 404 |
-| POST | `/api/productos` | Admin | FormData con imagen y datos del producto | 201, 400, 401, 403 |
-| PUT | `/api/productos/:id` | Admin | FormData con datos actualizados | 200, 400, 401, 403, 404 |
-| DELETE | `/api/productos/:id` | Admin | Sin body | 200, 401, 403, 404 |
-| PATCH | `/api/productos/:id/destacado` | Admin | destacado | 200, 400, 401, 403, 404 |
+### Mercado Pago
 
-Filtros disponibles:
+La API integra Mercado Pago para gestionar el flujo de pagos de las compras realizadas en FutZone.
 
-- `categoria`
-- `q`
-- `destacado`
-- `orden=precio_asc`
+El backend administra la creación de operaciones de pago y el procesamiento de notificaciones recibidas mediante webhooks.
 
-### Carrito
+### Cloudinary
 
-Todos los endpoints requieren autenticación.
+Se utiliza para la gestión y almacenamiento de imágenes asociadas a los productos y otros recursos de la plataforma.
 
-| Método | Ruta | Body | Códigos |
-|---|---|---|---|
-| GET | `/api/carrito` | Sin body | 200, 401 |
-| POST | `/api/carrito/items` | productoId, cantidad | 200, 400, 401, 404 |
-| PATCH
+### Nodemailer
+
+Permite gestionar el envío de correos electrónicos desde el backend.
+
+### FutZoneBot
+
+El asistente virtual utiliza Groq para generar respuestas a las consultas de los usuarios. La comunicación se realiza desde el backend para mantener protegida la API Key.
+
+## 🛡️ Seguridad
+
+El backend incorpora diferentes mecanismos para proteger y validar las operaciones de la API:
+
+- Autenticación mediante JWT.
+- Hash de contraseñas con bcryptjs.
+- Middlewares de autenticación y autorización.
+- Validación de datos de entrada.
+- Protección mediante Helmet.
+- Configuración de CORS.
+- Manejo centralizado de errores.
+- Validación de operaciones relacionadas con pagos.
+
+## 👥 Equipo
+
+Proyecto desarrollado como parte de una experiencia de formación y desarrollo Full Stack, con trabajo colaborativo y organización mediante Git y GitHub.
+
+## 📄 Licencia
+
+Proyecto privado de desarrollo académico. No se encuentra publicado bajo una licencia de distribución abierta.
