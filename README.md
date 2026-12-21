@@ -1,10 +1,17 @@
-# FutZone Backend
+# ⚽ FutZone Backend
 
 API REST del proyecto **FutZone**, una plataforma para la gestión de alquiler de canchas de fútbol y venta de productos deportivos.
 
 El backend administra usuarios, autenticación, productos, carrito de compras, órdenes y pagos mediante Mercado Pago. También incorpora el acceso público al listado de canchas.
 
-## Tecnologías
+<p align="center">
+  <img src="https://img.shields.io/badge/Node.js-22+-339933?logo=node.js&logoColor=white" />
+  <img src="https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white" />
+  <img src="https://img.shields.io/badge/MongoDB-Database-47A248?logo=mongodb&logoColor=white" />
+  <img src="https://img.shields.io/badge/Mongoose-ODM-880000" />
+  <img src="https://img.shields.io/badge/JavaScript-ESM-F7DF1E?logo=javascript&logoColor=black" />
+  <img src="https://img.shields.io/badge/pnpm-Package_Manager-F69220?logo=pnpm&logoColor=white" />
+</p>
 
 - Node.js
 - Express 5
@@ -30,7 +37,129 @@ El backend administra usuarios, autenticación, productos, carrito de compras, �
 - MongoDB Atlas o una instancia de MongoDB.
 - Cuentas de Cloudinary, Mailtrap y Mercado Pago para utilizar los servicios correspondientes.
 
-## Instalación
+## 📌 Descripción
+
+FutZone es una plataforma web orientada al ámbito deportivo que permite a los usuarios descubrir y alquilar canchas de fútbol, comprar productos e insumos deportivos y gestionar sus operaciones desde un mismo lugar.
+
+Este repositorio contiene el backend de FutZone, desarrollado como una API REST que centraliza la lógica de negocio, el acceso a la base de datos, la autenticación, las reservas, las compras y las integraciones externas.
+
+## ✨ Funcionalidades
+
+- 🔐 Registro, autenticación y gestión de usuarios.
+- 🔑 Autenticación mediante JSON Web Tokens (JWT).
+- 🔒 Encriptación de contraseñas con bcryptjs.
+- 👑 Gestión y validación de permisos administrativos.
+- 🏟️ Administración y consulta de canchas de fútbol.
+- 📅 Gestión de reservas y validaciones de fechas.
+- 🛒 Gestión del carrito de compras.
+- 📦 Administración de productos y pedidos.
+- 💳 Integración con Mercado Pago para procesar pagos.
+- 🔔 Recepción y procesamiento de notificaciones de pago mediante webhooks.
+- ☁️ Almacenamiento y gestión de imágenes con Cloudinary.
+- 📧 Envío de correos electrónicos mediante Nodemailer.
+- 🤖 Integración de FutZoneBot con Groq.
+- 🛡️ Validación de datos y manejo centralizado de errores.
+- 🩺 Endpoint de health check para verificar el estado de la API.
+
+## 🛠️ Tecnologías
+
+| Tecnología | Uso |
+|---|---|
+| Node.js | Entorno de ejecución |
+| Express 5 | Framework para la API REST |
+| MongoDB | Base de datos NoSQL |
+| Mongoose | Modelado y gestión de datos |
+| JWT | Autenticación |
+| bcryptjs | Hash de contraseñas |
+| express-validator | Validación de datos |
+| Helmet | Protección mediante encabezados HTTP |
+| CORS | Control de acceso entre orígenes |
+| Cookie Parser | Lectura de cookies |
+| Morgan | Registro de solicitudes HTTP |
+| Multer | Manejo de archivos |
+| Cloudinary | Gestión de imágenes |
+| Mercado Pago | Procesamiento de pagos |
+| Nodemailer | Envío de correos electrónicos |
+| pnpm | Gestor de paquetes |
+
+## 📂 Estructura del proyecto
+
+```text
+FutZone-Backend/
+├── scripts/
+│   └── seedAdmin.js
+├── src/
+│   ├── config/
+│   │   ├── cloudinary.js
+│   │   ├── cors.js
+│   │   ├── db.js
+│   │   ├── mailer.js
+│   │   ├── mercadoPago.js
+│   │   └── multer.js
+│   ├── controllers/
+│   │   ├── adminController.js
+│   │   ├── bookingController.js
+│   │   ├── cartController.js
+│   │   ├── chatbotController.js
+│   │   ├── fieldController.js
+│   │   ├── healthController.js
+│   │   ├── orderController.js
+│   │   ├── orderWebhookController.js
+│   │   ├── productController.js
+│   │   └── userController.js
+│   ├── middlewares/
+│   │   ├── adminMiddleware.js
+│   │   ├── authMiddleware.js
+│   │   ├── errorHandler.js
+│   │   ├── handleMulterError.js
+│   │   ├── notFound.js
+│   │   ├── productValidation.js
+│   │   ├── validateAdmin.js
+│   │   ├── validateBooking.js
+│   │   ├── validateField.js
+│   │   └── validateRequest.js
+│   ├── models/
+│   │   ├── Booking.js
+│   │   ├── Cart.js
+│   │   ├── Field.js
+│   │   ├── Order.js
+│   │   ├── Product.js
+│   │   └── User.js
+│   ├── routes/
+│   │   ├── admin.routes.js
+│   │   ├── api.routes.js
+│   │   ├── booking.routes.js
+│   │   ├── chatbot.routes.js
+│   │   ├── field.routes.js
+│   │   └── server.js
+│   ├── utils/
+│   │   ├── cloudinaryImage.js
+│   │   ├── fechas.js
+│   │   └── httpError.js
+│   └── server.js
+├── index.js
+├── package.json
+├── pnpm-lock.yaml
+└── .env
+```
+
+## ⚙️ Instalación
+
+### Requisitos previos
+
+- Node.js 22 o superior.
+- pnpm 10.12.1.
+- Una instancia de MongoDB.
+- Credenciales de los servicios externos utilizados.
+
+### 1. Clonar el repositorio
+
+```bash
+git clone https://github.com/BenjaFedev/FutZone-Backend.git
+cd FutZone-Backend
+```
+
+### 2. Instalar dependencias
 
 Clonar el repositorio:
 
