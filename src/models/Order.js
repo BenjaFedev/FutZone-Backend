@@ -31,6 +31,10 @@ const orderSchema = new mongoose.Schema({
       required: true,
       min: 1
     },
+    talle: {
+      type: String,
+      default: null
+    },
     imagen: {
       type: String,
       default: ''

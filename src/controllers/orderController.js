@@ -2,6 +2,7 @@
 import Cart from '../models/Cart.js';
 import Order from '../models/Order.js';
 import Product from '../models/Product.js';
+import { stockDelTalle } from '../utils/validaciones.js';
 
 const MP_PREFERENCES_URL = 'https://api.mercadopago.com/checkout/preferences';
 
@@ -163,7 +164,7 @@ const crearPreferenciaMP = async (orden, email) => {
       email
     },
     items: orden.items.map((item) => ({
-      title: item.nombre,
+      title: item.talle ? `${item.nombre} (Talle ${item.talle})` : item.nombre,
       quantity: item.cantidad,
       unit_price: item.precioUnitario,
       currency_id: 'ARS',
@@ -282,10 +283,12 @@ export const createOrder = async (req, res, next) => {
     for (const item of carrito.items) {
       const producto = item.producto;
 
-      if (!producto || !producto.activo || producto.stock < item.cantidad) {
+      const stockDisponible = producto ? stockDelTalle(producto, item.talle) : 0;
+
+      if (!producto || !producto.activo || stockDisponible < item.cantidad) {
         return res.status(409).json({
           mensaje: producto
-            ? `La ${producto.nombre} ya no tiene stock suficiente (quedan ${producto.stock}).`
+            ? `${producto.nombre}${item.talle ? ` talle ${item.talle}` : ''} ya no tiene stock suficiente (quedan ${stockDisponible}).`
             : 'Uno de los productos del carrito ya no está disponible.'
         });
       }
@@ -295,6 +298,7 @@ export const createOrder = async (req, res, next) => {
         nombre: producto.nombre,
         precioUnitario: producto.precio,
         cantidad: item.cantidad,
+        talle: item.talle || null,
         imagen: producto.imagen
       });
 
